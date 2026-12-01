@@ -13,6 +13,54 @@ function escapeHtml(str) {
 }
 window.escapeHtml = escapeHtml;
 
+function getSafeImageSrc(img) {
+  const allowed = ['cinematic_womb_31w.jpg', 'realistic_baby.jpg'];
+  if (typeof img === 'string' && allowed.includes(img.trim())) {
+    return encodeURI(img.trim());
+  }
+  return 'cinematic_womb_31w.jpg';
+}
+
+const ANNE_NAV_ITEMS = [
+  { id: 'home',     lbl: 'Güneş',      title: 'Güneş (Ana Sayfa)',    desc: 'Anne Karnı, Beslenme & Canlı Bağ',        icon: '☀️' },
+  { id: 'bonding',  lbl: 'Bağ Kur',    title: 'Bağ Kur',              desc: 'Ninni, Karnı Sev & Zaman Kapsülü',        icon: '🌱' },
+  { id: 'health',   lbl: 'Sağlık',     title: 'Sağlık & Şifa',        desc: 'Biyometri, Tansiyon & Pelvik Egzersiz',   icon: '💓' },
+  { id: 'birth',    lbl: 'Doğum',      title: 'Doğum & Hazırlık',     desc: 'Tekme Sayacı, Dalga & Doğum Çantası',     icon: '🌸' },
+  { id: 'calendar', lbl: 'Takvim',     title: 'Klinik Takvim',        desc: 'Randevular & Haftalık Yol Haritası',      icon: '📅' },
+  { id: 'shopping', lbl: 'İhtiyaçlar', title: 'İhtiyaç & Bütçe',      desc: 'Bebek & Anne İhtiyaçları',                icon: '🛍️' },
+  { id: 'kovan',    lbl: 'Kovan',      title: 'Muradiye Anne Kovanı', desc: 'Kadınlar Çemberi & İmece',                icon: '🐝' },
+  { id: 'profile',  lbl: 'Profil',     title: 'Profil & Ayarlar',     desc: 'Kişisel Bazal, Sağlık Verisi Egemenliği', icon: '⚙️' }
+];
+
+const MATERNAL_MOOD_MAP = {
+  serene:    { text: "Dingin",  color: "text-emerald-300", dot: "bg-emerald-400" },
+  energetic: { text: "Enerjik", color: "text-amber-300",   dot: "bg-amber-300" },
+  tired:     { text: "Yorgun",  color: "text-amber-400",   dot: "bg-amber-500" },
+  emotional: { text: "Hassas",  color: "text-sky-300",     dot: "bg-sky-400" }
+};
+
+function normalizeMoodKey(mood) {
+  return MATERNAL_MOOD_MAP[mood] ? mood : "serene";
+}
+
+const SYMPTOM_LIST = [
+  { key: "bel",     lbl: "Bel & Pelvis" },
+  { key: "mide",    lbl: "Mide Yanması" },
+  { key: "kramp",   lbl: "Bacak Krampları" },
+  { key: "nefes",   lbl: "Nefes Baskısı" },
+  { key: "odem",    lbl: "Ödem & Şişlik" },
+  { key: "braxton", lbl: "Rahimde Sertleşme" }
+];
+
+const SYMPTOM_REMEDIES = {
+  bel: "Sol yanına yatıp bacak arana yastık koy; sakrumdaki baskıyı hafifletir.",
+  mide: "3-4 adet çiğ badem çiğne veya ılık badem sütü iç; yemek sonrası dik otur.",
+  kramp: "Ayak parmaklarını kendine doğru çek (dorsifleksiyon). Akşam magnezyum takviyeni unutma.",
+  nefes: "Kollarını yukarı uzatıp 4-7-8 nefesi al; diyafram üzerindeki baskıyı rahatlatır.",
+  odem: "Ayaklarını 15 dk dinlendir ve su iç. Ani yüz/el şişliği veya şiddetli baş ağrısı olursa hekimine danış.",
+  braxton: "Pozisyon değiştir, dinlen ve 1 bardak ılık su iç. Kasılmalar 1 saat boyunca düzenli 10-15 dakikada bire inerse hekimine haber ver."
+};
+
 // TOHUM HAFTALIK DİNAMİK YAŞAM DÖNGÜSÜ VERİ TABANI (1 - 40. HAFTA)
 // Klinik, Biyolojik, Hormonal, Güvenlik (Kaçınılacaklar) & Partner Görevleri
 // =========================================================================
@@ -307,78 +355,75 @@ function getLifecycleDataForWeek(w) {
 function renderWeekSelectorModal() {
   if (!state.isWeekSelectorOpen) return '';
 
-  const curW = state.baby.week;
-  const curData = getLifecycleDataForWeek(curW);
+  const previewW = state.previewWeek || state.baby.week;
+  const curData = getLifecycleDataForWeek(previewW);
 
   return `
     <div class="absolute inset-0 bg-black/80 z-[95] backdrop-blur-md transition-opacity" onclick="toggleWeekSelector()"></div>
-    <div class="absolute bottom-0 inset-x-0 bg-[#160E0B] z-[100] rounded-t-[36px] border-t border-white/20 p-5 text-white animate-in slide-in-from-bottom duration-200 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+    <div class="absolute bottom-0 inset-x-0 bg-[#160E0B] z-[100] rounded-t-[36px] border-t border-white/20 p-5 text-white shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
       
       <!-- Modal Başlığı -->
       <div class="flex justify-between items-center pb-2 border-b border-white/10">
         <div>
-          <span class="text-xs font-bold text-amber-200 uppercase tracking-wider">Haftalık Yaşam Döngüsü Simülatörü</span>
-          <h3 class="text-base font-bold text-white mt-0.5">${curW}. Hafta: ${curData.stageName}</h3>
+          <span class="text-xs font-bold text-amber-200 uppercase tracking-wider">Gebelik Haftası</span>
+          <h3 id="weekModalHeading" class="text-base font-bold text-white mt-0.5">${previewW}. Hafta: ${escapeHtml(curData.stageName)}</h3>
         </div>
         <button onclick="toggleWeekSelector()" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:text-white text-xs">✕</button>
       </div>
 
       <!-- Hızlı Trimester Atlama Butonları (Tıklandığında Anında Uygular ve Modalı Kapatır) -->
-      <div class="grid grid-cols-4 gap-1.5 text-[10px]">
-        <button onclick="applyAndCloseWeek(8)" class="py-2.5 px-1 rounded-xl text-center border transition ${curW <= 13 ? 'bg-amber-500/25 border-amber-400/40 text-amber-200 font-bold shadow-xs' : 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10'}">
-          1. Trimester<br><span class="text-[9px] opacity-70">8.H (Bulantı/Folat)</span>
+      <div class="grid grid-cols-4 gap-1.5 text-[11px]">
+        <button onclick="applyAndCloseWeek(8)" class="py-2.5 px-1 rounded-xl text-center border transition ${previewW <= 13 ? 'bg-amber-500/25 border-amber-400/40 text-amber-200 font-bold shadow-xs' : 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10'}">
+          1. Trim.<br><span class="text-[10px] opacity-75">8. Hafta</span>
         </button>
-        <button onclick="applyAndCloseWeek(20)" class="py-2.5 px-1 rounded-xl text-center border transition ${curW >= 14 && curW <= 27 ? 'bg-amber-500/25 border-amber-400/40 text-amber-200 font-bold shadow-xs' : 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10'}">
-          2. Trimester<br><span class="text-[9px] opacity-70">20.H (Detaylı Organ)</span>
+        <button onclick="applyAndCloseWeek(20)" class="py-2.5 px-1 rounded-xl text-center border transition ${previewW >= 14 && previewW <= 27 ? 'bg-amber-500/25 border-amber-400/40 text-amber-200 font-bold shadow-xs' : 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10'}">
+          2. Trim.<br><span class="text-[10px] opacity-75">20. Hafta</span>
         </button>
-        <button onclick="applyAndCloseWeek(31)" class="py-2.5 px-1 rounded-xl text-center border transition ${curW >= 28 && curW <= 35 ? 'bg-amber-500/25 border-amber-400/40 text-amber-200 font-bold shadow-xs' : 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10'}">
-          3. Trimester<br><span class="text-[9px] opacity-70">31.H (Doğuma Hazırlık)</span>
+        <button onclick="applyAndCloseWeek(31)" class="py-2.5 px-1 rounded-xl text-center border transition ${previewW >= 28 && previewW <= 35 ? 'bg-amber-500/25 border-amber-400/40 text-amber-200 font-bold shadow-xs' : 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10'}">
+          3. Trim.<br><span class="text-[10px] opacity-75">31. Hafta</span>
         </button>
-        <button onclick="applyAndCloseWeek(38)" class="py-2.5 px-1 rounded-xl text-center border transition ${curW >= 36 ? 'bg-rose-500/25 border-rose-400/40 text-rose-200 font-bold shadow-xs' : 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10'}">
-          Term Doğum<br><span class="text-[9px] opacity-70">38.H (Kavuşma)</span>
+        <button onclick="applyAndCloseWeek(38)" class="py-2.5 px-1 rounded-xl text-center border transition ${previewW >= 36 ? 'bg-rose-500/25 border-rose-400/40 text-rose-200 font-bold shadow-xs' : 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10'}">
+          Term<br><span class="text-[10px] opacity-75">38. Hafta</span>
         </button>
       </div>
 
-      <!-- 1 - 40 Hafta İnteraktif Slider -->
+      <!-- 4 - 40 Hafta İnteraktif Slider -->
       <div class="p-4 bg-white/5 rounded-3xl border border-white/10 space-y-3">
         <div class="flex justify-between items-center text-xs">
-          <span class="text-white/60">Gebelik Haftası Seçin:</span>
-          <span class="text-lg font-bold text-amber-200 font-mono">${curW}. Hafta <span class="text-xs text-white/50">(${curData.trimester})</span></span>
+          <span class="text-white/70">Hafta Seçin:</span>
+          <span id="weekModalValue" class="text-lg font-bold text-amber-200 font-mono">${previewW}. Hafta <span class="text-xs text-white/50">(${escapeHtml(curData.trimester)})</span></span>
         </div>
 
         <input 
           type="range" 
           min="4" 
           max="40" 
-          value="${curW}" 
-          oninput="changePregnancyWeek(parseInt(this.value))"
+          value="${previewW}" 
+          oninput="previewPregnancyWeek(parseInt(this.value, 10))"
           class="w-full accent-amber-400 h-2 bg-white/20 rounded-lg cursor-pointer"
         >
 
-        <div class="flex justify-between text-[9px] text-white/40 font-mono">
-          <span>4. Hafta</span>
-          <span>12.H</span>
-          <span>20.H</span>
+        <div class="flex justify-between text-[11px] text-white/50 font-mono">
+          <span>4.H</span>
+          <span>13.H</span>
           <span>28.H</span>
-          <span>31.H</span>
-          <span>36.H</span>
-          <span>40. Hafta</span>
+          <span>40.H</span>
         </div>
       </div>
 
       <!-- Seçilen Haftanın Önizleme Özeti -->
       <div class="p-3.5 bg-black/40 rounded-2xl border border-white/5 space-y-2 text-xs">
         <div class="flex justify-between items-center">
-          <span class="text-emerald-300 font-bold text-[11px]">${curData.sizeComparison}</span>
-          <span class="text-white/50 text-[10px]">${curData.weight} · ${curData.bpm} BPM</span>
+          <span id="weekModalSize" class="text-emerald-300 font-bold text-xs">${escapeHtml(curData.sizeComparison)}</span>
+          <span id="weekModalMetrics" class="text-white/60 text-[11px]">${escapeHtml(curData.weight)} · ${curData.bpm} bpm</span>
         </div>
-        <p class="text-[10px] text-white/75 leading-relaxed">
-          ${curData.bodyWhisper}
+        <p id="weekModalWhisper" class="text-[11px] text-white/80 leading-relaxed">
+          ${escapeHtml(curData.bodyWhisper)}
         </p>
       </div>
 
-      <button onclick="applyAndCloseWeek(${curW})" class="w-full py-3.5 bg-gradient-to-r from-amber-500/30 to-amber-600/30 hover:from-amber-500/40 border border-amber-400/40 text-amber-200 font-bold text-xs rounded-2xl transition shadow-md">
-        Bu Haftayı Uygula ve Keşfet (${curW}. Hafta) ➔
+      <button id="weekModalApplyBtn" onclick="applyAndCloseWeek(state.previewWeek || state.baby.week)" class="w-full py-3.5 bg-gradient-to-r from-amber-500/30 to-amber-600/30 hover:from-amber-500/40 border border-amber-400/40 text-amber-200 font-bold text-xs rounded-2xl transition shadow-md">
+        Bu Haftayı Uygula (${previewW}. Hafta) ➔
       </button>
 
     </div>
@@ -387,8 +432,29 @@ function renderWeekSelectorModal() {
 
 window.toggleWeekSelector = function() {
   state.isWeekSelectorOpen = !state.isWeekSelectorOpen;
+  state.previewWeek = state.isWeekSelectorOpen ? state.baby.week : null;
   triggerHaptic(10);
   render();
+};
+
+window.previewPregnancyWeek = function(w) {
+  const safeW = Math.max(4, Math.min(40, parseInt(w, 10) || state.baby.week));
+  state.previewWeek = safeW;
+  const data = getLifecycleDataForWeek(safeW);
+  const heading = document.getElementById("weekModalHeading");
+  const valueEl = document.getElementById("weekModalValue");
+  const sizeEl = document.getElementById("weekModalSize");
+  const metricsEl = document.getElementById("weekModalMetrics");
+  const whisperEl = document.getElementById("weekModalWhisper");
+  const applyBtn = document.getElementById("weekModalApplyBtn");
+  if (heading) heading.textContent = `${safeW}. Hafta: ${data.stageName}`;
+  if (valueEl) {
+    valueEl.innerHTML = `${safeW}. Hafta <span class="text-xs text-white/50">(${escapeHtml(data.trimester)})</span>`;
+  }
+  if (sizeEl) sizeEl.textContent = data.sizeComparison;
+  if (metricsEl) metricsEl.textContent = `${data.weight} · ${data.bpm} bpm`;
+  if (whisperEl) whisperEl.textContent = data.bodyWhisper;
+  if (applyBtn) applyBtn.textContent = `Bu Haftayı Uygula (${safeW}. Hafta) ➔`;
 };
 
 window.changePregnancyWeek = function(w) {
@@ -403,6 +469,10 @@ window.changePregnancyWeek = function(w) {
   state.baby.bpm = data.bpm;
   state.baby.presentation = data.presentation;
   state.baby.daysLeft = Math.max(0, (40 - w) * 7);
+  if (state.user) {
+    state.user.daysRemaining = state.baby.daysLeft;
+  }
+  state.interactive.reactionText = `${state.baby.name} ${w}. haftasında sakin bir ritimle dinleniyor.`;
 
   if (data.prescriptions && data.prescriptions.length > 0) {
     state.prescriptions = data.prescriptions;
@@ -411,13 +481,13 @@ window.changePregnancyWeek = function(w) {
   // Dinamik semptom ve ruh hali uyarlaması
   if (w <= 13) {
     state.healthData.selectedSymptoms = ["Hafif Sabah Bulantısı", "Halsizlik & Uyku Hali"];
-    state.healthData.selectedMood = "İlk Heyecan & Köklenme (1. Trimester)";
+    state.healthData.selectedMood = "tired";
   } else if (w <= 27) {
     state.healthData.selectedSymptoms = ["Bel Esnemesi", "Enerji Yükselişi"];
-    state.healthData.selectedMood = "Canlanma & İlk Kıpırtılar (2. Trimester)";
+    state.healthData.selectedMood = "energetic";
   } else {
     state.healthData.selectedSymptoms = ["Bel ve Sırt Esnemesi", "Hafif Mide Yanması"];
-    state.healthData.selectedMood = "Yuva Kurma & Derin Bağ (3. Trimester)";
+    state.healthData.selectedMood = "serene";
   }
 
   // Eğer erken trimester ise ve subtab 3. trimester odaklıysa uygun subtaba al
@@ -436,8 +506,9 @@ window.changePregnancyWeek = function(w) {
 };
 
 window.applyAndCloseWeek = function(w) {
-  window.changePregnancyWeek(w);
+  state.previewWeek = null;
   state.isWeekSelectorOpen = false;
+  window.changePregnancyWeek(w);
   triggerHaptic([20, 30, 20]);
   render();
 };
@@ -474,10 +545,12 @@ const state = {
   },
 
   // 1. MODÜL: GÜNEŞ - ÇEKMECE & BESLEME DURUMU
-  isSheetExpanded: false,
   isGridMenuOpen: false,
   isNurtureModalOpen: false,
   isMoodModalOpen: false,
+  isLetterModalOpen: false,
+  letterToastNote: "",
+  bondingTouchNote: "",
   hasCollagen: false,
   customSupplements: [],
   dailyChecklist: {
@@ -486,8 +559,6 @@ const state = {
     omega: true,
     magnesium: false
   },
-  isMealSelectorOpen: false,
-  homeSubtab: "feed",
 
   interactive: {
     mouseX: 0,
@@ -619,6 +690,7 @@ const state = {
     pregnancyType: "Tekil Gebelik",
     lmpDate: "2026-01-17",
     dueDate: "24 Ekim 2026",
+    daysRemaining: 63,
     bloodGroup: "A Rh+",
     doctorName: "Dr. Ayşe Yılmaz",
     hospitalName: "Manisa Şehir Hastanesi",
@@ -679,6 +751,7 @@ const state = {
   // HAFTALIK DİNAMİK YAŞAM DÖNGÜSÜ MOTORU DURUMU (1 - 40. HAFTA)
   // =========================================================================
   isWeekSelectorOpen: false,
+  previewWeek: null,
   weekTransitionOverlay: false,
   wearable: {
     isConnected: true,
@@ -737,6 +810,10 @@ const state = {
     isSafetyCorridorOpen: false,
     labFilterCategory: "all",
     isHormoneDetailOpen: false,
+    isBpFormOpen: false,
+    isWeightFormOpen: false,
+    isAudioFormOpen: false,
+    healthFormError: "",
     
     bloodPressureHistory: [
       { id: 1, date: "04 Eylül (Bugün · 09:15)", systolic: 92, diastolic: 62, note: "Sabah dinlenik ölçüm · Güvenli", isNormal: true },
@@ -755,7 +832,7 @@ const state = {
     ],
 
     selectedSymptoms: ["Bel ve Sırt Esnemesi", "Hafif Mide Yanması"],
-    selectedMood: "Yuva Kurma & Derin Bağ (Nesting)",
+    selectedMood: "serene",
     painLevel: "Hafif",
 
     pelvicStreakDays: 4,
@@ -917,7 +994,9 @@ const state = {
   // 3. MODÜL: DOĞUM & HAZIRLIK VERİLERİ (GENİŞLETİLMİŞ VE EKSİKSİZ)
   // =========================================================================
   birthModule: {
-    activeSubtab: "kick", // kick (fetal sayaç), waves (dalga sayacı), bag (çanta & evrak), plan (tercih belgesi A/B), logistics (kriz & carlos)
+    activeSubtab: "kick", // kick (fetal sayaç), waves (dalga sayacı), bag (çanta & evrak), plan (tercih belgesi A/B), logistics (kriz & emanet)
+    kickFeedbackNote: "",
+    waveFeedbackNote: "",
     
     // 1. Fetal Hareket & Tekme Sayacı (Cardiff 10 Kuralı)
     kickSession: {
@@ -988,7 +1067,7 @@ const state = {
     planA_items: [
       { id: 1, title: "Doğum Anında Kesintisiz Ten Tene Temas", desc: "Bebek doğar doğmaz göğsüme yatırılsın; ilk 60 dakika (altın saat) anne kucağında kalsın.", selected: true },
       { id: 2, title: "Kordonun Geç Klemplenmesi (Optimal Kordon Bağı)", desc: "Kordon kanının bebeğe tamamen geçmesi için pulsasyon (atım) durana ve beyazlaşana kadar kordon kesilmesin.", selected: true },
-      { id: 3, title: "Doğum Odası Atmosferi", desc: "Işıkların loş tutulması, sakin bir konuşma ortamı ve hoparlörden 8.3 Hz sakinleştirici frekans çalınması rica olunur.", selected: true },
+      { id: 3, title: "Doğum Odası Atmosferi", desc: "Işıkların loş tutulması, sakin bir konuşma ortamı ve sakinleştirici gevşeme müziği ile huzurlu akustik ortam sağlanması rica olunur.", selected: true },
       { id: 4, title: "İlk Rutin Kontroller Anne Kucağında", desc: "Kilo tartımı, Apgar ve göz damlası gibi ilk kontroller ten tene temas bozulmadan anne göğsünde tamamlansın.", selected: true },
       { id: 5, title: "Aktif Hareket ve Pozisyon Özgürlüğü", desc: "Sancı dalgaları esnasında çömelme, kedi-deve hareketi ve dikey pozisyonlarda hareket etmeme izin verilsin.", selected: true }
     ],
@@ -1011,13 +1090,12 @@ const state = {
     answered: false,
     selected: null,
     isCorrect: null,
-    question: "31. haftada bebeğin ters (baş aşağı) duruşu ne anlama gelir?",
+    question: "Bebeğin gebeliğin son aylarında amniyotik sıvı içinde pozisyon değiştirmesi neyi ifade eder?",
     options: [
-      { text: "Doğum kanalına uyum sağlayan en doğal sefalik pozisyondur.", correct: true },
-      { text: "Bebeğin ters yönde hareket ettiğini gösterir.", correct: false },
-      { text: "Henüz pozisyonu netleşmemiştir.", correct: false }
+      { text: "Bebeğin büyüme sürecine ve pelvise doğal olarak uyum sağladığı sağlıklı fizyolojik bir ritimdir.", correct: true },
+      { text: "Annenin günlük hafif yürüyüşlerini tamamen bırakması gerektiğinin işaretidir.", correct: false }
     ],
-    explanation: "31. haftada Güneş baş aşağı pozisyona yerleşir. Bacakları yukarıda karnın üst tarafına doğru tatlı tekmeler atar."
+    explanation: "36. haftaya kadar bebekler amniyotik havuzda serbestçe pozisyon değiştirebilir; doğum yaklaştıkça pelvise en uygun duruşa kendi ritimleriyle yerleşirler."
   },
 
   timeCapsules: [
@@ -1044,10 +1122,12 @@ const state = {
   shopping: {
     categories: ["Tümü", "Bebek Odası", "Giyim & Tekstil", "Beslenme & Bakım", "Doğum Çantası"],
     activeCategory: "Tümü",
+    isAddFormOpen: false,
+    editingItemId: null,
     items: [
       { id: 1, title: "Organik Ahşap Anne Yanı Beşik", category: "Bebek Odası", price: 3200, done: true, note: "Muradiye komşu ağında takas imkanı var" },
       { id: 2, title: "0-3 Ay Pamuk Zıbın & Tulum Seti", category: "Giyim & Tekstil", price: 650, done: true, note: "Yıkandı ve ütülendi" },
-      { id: 3, title: "Doğal Keten Kanguru", category: "Giyim & Tekstil", price: 1450, done: false, note: "Ergonomik model seçildi" },
+      { id: 3, title: "Doğal Keten Kanguru", category: "Giyim & Tekstil", price: 1450, done: false, note: "Ergonomik model seçildi (M-bacak kalça desteği)" },
       { id: 4, title: "Gümüş Göğüs Kapakları ve Balm", category: "Beslenme & Bakım", price: 920, done: true, note: "Doğal koruma seti hazır" },
       { id: 5, title: "Lohusa Geceliği ve Sabahlık", category: "Doğum Çantası", price: 1100, done: true, note: "Hastaneye hazırlandı" },
       { id: 6, title: "Bebek Bakım & Alt Açma Minderi", category: "Beslenme & Bakım", price: 420, done: false, note: "Su geçirmez kumaş" }
@@ -1065,6 +1145,9 @@ const state = {
   // =========================================================================
   calendarModule: {
     activeSubtab: "appointments", // "appointments" (randevu & nst), "timeline" (31-40. hafta yol haritası), "history" (sağlık günlüğü hafızası)
+    isNewAppointmentFormOpen: false,
+    activeQuestionFormAppId: null,
+    calendarFeedbackNote: "",
     nextCountdown: {
       days: 6,
       hours: 4,
@@ -1084,7 +1167,7 @@ const state = {
         badgeColor: "rose",
         focus: "Fetal kilo artışı, amniyon sıvısı indeksi (AFI) ve umbilikal arter Doppler akımı incelemesi.",
         questions: [
-          { text: "Güneş'in baş aşağı sefalik pozisyonu korunuyor mu?", done: false },
+          { text: "Güneş'in ultrasondaki mevcut duruş ve yerleşim pozisyonu nedir?", done: false },
           { text: "Akşam bacak krampları için magnezyum dozu yeterli mi?", done: true },
           { text: "İlk rutin NST randevumuz hangi haftada başlayacak?", done: false }
         ]
@@ -1142,7 +1225,7 @@ const state = {
         title: "31. Hafta (Şu An · 4-10 Eylül)",
         badge: "Mevcut Hafta",
         status: "current",
-        clinicalFocus: "Akciğer surfaktan üretimi hızlanıyor. Güneş ışık ve karanlık döngüsünü ayırt ediyor. Haftalık tansiyon takibi (<115 mmHg) esastır.",
+        clinicalFocus: "Akciğer surfaktan üretimi hızlanıyor. Güneş ışık ve karanlık döngüsünü ayırt ediyor. Haftalık tansiyon takibi (Kişisel bazal koridor ~90/60 mmHg; <120/80 mmHg fizyolojik sınır) esastır.",
         tests: "Evde tansiyon, 2 saatte 10 fetal tekme sayımı, magnezyum düzeni."
       },
       {
@@ -1195,7 +1278,7 @@ const state = {
         water: "4 / 8 Bardak",
         kicks: "14 Tekme (Hedef tamam)",
         bp: "92 / 62 mmHg (Güvenli)",
-        rx: "Magnimore Plus alındı",
+        rx: "Magnezyum Takviyesi alındı",
         exercises: "2 Pelvik egzersiz tamamlandı",
         notes: "Güneş akşam saatlerinde daha hareketli."
       },
@@ -1206,7 +1289,7 @@ const state = {
         kicks: "12 Tekme",
         bp: "90 / 60 mmHg (İdeal)",
         rx: "Demir + Magnezyum alındı",
-        exercises: "4 Pelvik egzersiz (+40 Puan)",
+        exercises: "4 Pelvik egzersiz tamamlandı",
         notes: "Muradiye'de akşam serinliğinde 20 dk dinlenik yürüyüş."
       },
       {
@@ -1217,7 +1300,7 @@ const state = {
         bp: "92 / 60 mmHg",
         rx: "Reçeteler düzenli alındı",
         exercises: "Derin Çömelme & Kedi-Deve yapıldı",
-        notes: "Dr. Ayşe Yılmaz kontrolü: Fetal kilo 1.650 gr, sefalik duruş onaylandı."
+        notes: "Dr. Ayşe Yılmaz kontrolü: Fetal kilo 1.650 gr, gelişim uyumlu."
       },
       {
         date: "01 Eylül 2026",
@@ -1366,9 +1449,9 @@ function initCinematicCanvas() {
     state.interactive.currentTiltX += (state.interactive.targetTiltX - state.interactive.currentTiltX) * 0.08;
     state.interactive.currentTiltY += (state.interactive.targetTiltY - state.interactive.currentTiltY) * 0.08;
 
-    const bgElem = document.getElementById("cinematicBabyVisual");
-    if (bgElem) {
-      bgElem.style.transform = `scale(1.04) translate(${state.interactive.currentTiltX * 8}px, ${state.interactive.currentTiltY * 8}px)`;
+    const parallaxElem = document.getElementById("cinematicParallaxLayer");
+    if (parallaxElem) {
+      parallaxElem.style.transform = `scale(1.04) translate(${state.interactive.currentTiltX * 8}px, ${state.interactive.currentTiltY * 8}px)`;
     }
 
     animFrameId = requestAnimationFrame(loop);
@@ -1449,7 +1532,7 @@ function toggleAudio() {
       }, 850);
 
       state.isPlayingAudio = true;
-      triggerReaction("music", "8.3 Hz frekans Güneş'in kalp ritmiyle senkronize.");
+      triggerReaction("music", "Sakin ses ritmi aktif.");
     } catch(e) {
       console.warn("Audio error:", e);
     }
@@ -1466,6 +1549,13 @@ function saveState() {
       kickCount: state.birthModule.kickSession.count,
       kickStartTime: state.birthModule.kickSession.startTime,
       kickElapsed: state.birthModule.kickSession.elapsedMinutes,
+      kickStartTimestamp: state.birthModule.kickSession._startTimestamp || null,
+      waveHistory: state.birthModule.contractionTimer.waveHistory,
+      waveLastDuration: state.birthModule.contractionTimer.lastDuration,
+      waveLastFrequency: state.birthModule.contractionTimer.lastFrequency,
+      waveAnalysisStatus: state.birthModule.contractionTimer.analysisStatus,
+      planASelected: state.birthModule.planA_items.map(p => ({ id: p.id, selected: p.selected })),
+      planBSelected: state.birthModule.planB_items.map(p => ({ id: p.id, selected: p.selected })),
       exercisesCompleted: state.healthData.exercises.map(e => ({ id: e.id, completed: e.completed })),
       pelvicStreakDays: state.healthData.pelvicStreakDays,
       bloodPressureHistory: state.healthData.bloodPressureHistory,
@@ -1474,6 +1564,11 @@ function saveState() {
       selectedMood: state.healthData.selectedMood,
       hasCollagen: state.hasCollagen,
       customSupplements: state.customSupplements,
+      timeCapsules: state.timeCapsules,
+      calendarAppointments: state.calendarModule.appointments,
+      shoppingItems: state.shopping.items,
+      kovanItems: state.kovanItems,
+      kovanMessages: state.kovanMessages,
       dailyChecklist: state.dailyChecklist,
       activePrescription: state.activePrescription,
       userProfile: state.user,
@@ -1502,6 +1597,7 @@ function loadSavedState() {
       state.baby.height = saved.baby.height || state.baby.height;
       state.baby.bpm = saved.baby.bpm || state.baby.bpm;
       state.baby.presentation = saved.baby.presentation || state.baby.presentation;
+      if (state.user) state.user.daysRemaining = state.baby.daysLeft;
     }
     if (saved.nurture && !isNewDay) {
       state.nurture.water.count = saved.nurture.water.count ?? state.nurture.water.count;
@@ -1522,10 +1618,30 @@ function loadSavedState() {
       state.birthModule.kickSession.count = saved.kickCount;
       state.birthModule.kickSession.startTime = saved.kickStartTime;
       state.birthModule.kickSession.elapsedMinutes = saved.kickElapsed;
+      state.birthModule.kickSession._startTimestamp = saved.kickStartTimestamp || null;
     } else if (isNewDay) {
       state.birthModule.kickSession.count = 0;
       state.birthModule.kickSession.startTime = '--:--';
       state.birthModule.kickSession.elapsedMinutes = 0;
+      state.birthModule.kickSession._startTimestamp = null;
+    }
+    if (Array.isArray(saved.waveHistory) && !isNewDay) {
+      state.birthModule.contractionTimer.waveHistory = saved.waveHistory;
+      if (saved.waveLastDuration !== undefined) state.birthModule.contractionTimer.lastDuration = saved.waveLastDuration;
+      if (saved.waveLastFrequency !== undefined) state.birthModule.contractionTimer.lastFrequency = saved.waveLastFrequency;
+      if (saved.waveAnalysisStatus) state.birthModule.contractionTimer.analysisStatus = saved.waveAnalysisStatus;
+    }
+    if (Array.isArray(saved.planASelected)) {
+      saved.planASelected.forEach(sp => {
+        const it = state.birthModule.planA_items.find(x => x.id === sp.id);
+        if (it) it.selected = !!sp.selected;
+      });
+    }
+    if (Array.isArray(saved.planBSelected)) {
+      saved.planBSelected.forEach(sp => {
+        const it = state.birthModule.planB_items.find(x => x.id === sp.id);
+        if (it) it.selected = !!sp.selected;
+      });
     }
     if (saved.exercisesCompleted) {
       saved.exercisesCompleted.forEach(se => {
@@ -1543,10 +1659,35 @@ function loadSavedState() {
       });
     }
     if (saved.selectedSymptoms) state.healthData.selectedSymptoms = saved.selectedSymptoms;
-    if (saved.selectedMood) state.healthData.selectedMood = saved.selectedMood;
+    if (saved.selectedMood) state.healthData.selectedMood = normalizeMoodKey(saved.selectedMood);
     if (saved.hasCollagen !== undefined) state.hasCollagen = saved.hasCollagen;
     if (saved.customSupplements) state.customSupplements = saved.customSupplements;
-    if (saved.dailyChecklist && !isNewDay) state.dailyChecklist = Object.assign({}, state.dailyChecklist, saved.dailyChecklist);
+    if (Array.isArray(saved.timeCapsules) && saved.timeCapsules.length > 0) state.timeCapsules = saved.timeCapsules;
+    if (Array.isArray(saved.calendarAppointments) && saved.calendarAppointments.length > 0) {
+      state.calendarModule.appointments = saved.calendarAppointments;
+    }
+    if (Array.isArray(saved.shoppingItems) && saved.shoppingItems.length > 0) {
+      state.shopping.items = saved.shoppingItems;
+    }
+    if (Array.isArray(saved.kovanItems) && saved.kovanItems.length > 0) {
+      state.kovanItems = saved.kovanItems;
+    }
+    if (Array.isArray(saved.kovanMessages) && saved.kovanMessages.length > 0) {
+      state.kovanMessages = saved.kovanMessages.slice(-50);
+    }
+    if (saved.dailyChecklist && !isNewDay) {
+      state.dailyChecklist = Object.assign({}, state.dailyChecklist, saved.dailyChecklist);
+      state.prescriptions.forEach(p => {
+        if (state.dailyChecklist[p.id] !== undefined) {
+          p.takenToday = !!state.dailyChecklist[p.id];
+        }
+      });
+    } else if (isNewDay) {
+      const resetChecklist = { meal: false, iron: false, omega: false, magnesium: false };
+      if (state.hasCollagen) resetChecklist.collagen = false;
+      (state.customSupplements || []).forEach(cs => { resetChecklist[cs.id] = false; });
+      state.dailyChecklist = resetChecklist;
+    }
     if (saved.activePrescription) state.activePrescription = saved.activePrescription;
     if (saved.userProfile) {
       state.user = Object.assign({}, state.user, saved.userProfile);
@@ -1603,11 +1744,11 @@ window.adjustWater = function(delta) {
   if (delta > 0) {
     spawnNutrientFlow("water", 35);
     if (cur > target) {
-      triggerReaction("water", `${cur}. bardak su kaydedildi (${cur}/${target}B). Asgari hedef aşıldı; amniyotik sıvı havuzu optimal seviyenin de üstünde ferahladı!`);
+      triggerReaction("water", `${cur}. bardak su kaydedildi (${cur}/${target} Bardak). Günlük hedef aşıldı.`);
     } else if (cur === target) {
-      triggerReaction("water", `Harika! Günlük ${target} bardaklık asgari su hedefine ulaşıldı. 31. haftada bol su plasental akışı ve bebek hareketlerini destekler.`);
+      triggerReaction("water", `Harika! Günlük ${target} bardaklık su hedefine ulaşıldı. ${state.baby.week}. haftada bol su dolaşımı destekler.`);
     } else {
-      triggerReaction("water", `1 bardak su kaydedildi (${cur}/${target}B). Amniyotik sıvı tazelendi.`);
+      triggerReaction("water", `1 bardak su kaydedildi (${cur}/${target} Bardak). Amniyotik sıvı tazelendi.`);
     }
     pulseBabyGlow("water");
   }
@@ -1623,30 +1764,21 @@ window.setWaterTarget = function(newTarget) {
 };
 
 window.selectSymptomAndRelieve = function(symptomKey) {
-  state.healthData.selectedSymptom = (state.healthData.selectedSymptom === symptomKey) ? null : symptomKey;
-  triggerHaptic([20, 20]);
-  
-  const remedies = {
-    bel: "Sol yanına yatıp bacak arana yastık koy; sakrumdaki sinir baskısını dakikalar içinde hafifletir.",
-    mide: "3-4 adet çiğ badem çiğne veya ılık badem sütü iç; mide asidini doğal olarak dengeler. Yemekten sonra dik otur.",
-    kramp: "Ayak parmaklarını yukarı, kendine doğru çek (dorsifleksiyon). Akşam magnimore magnezyumunu unutma.",
-    nefes: "Kollarını yukarı uzatıp derin 4-7-8 nefesi al; diyafram üzerindeki rahim baskısı rahatlasın.",
-    odem: "Ayaklarını 15 dk kalp seviyesine kaldır; bol su içmek böbrek filtrasyonunu artırarak ödemi çözer.",
-    braxton: "Pozisyon değiştir ve 1 bardak ılık su iç; dehidratasyon hazırlık dalgalarını tetikleyebilir."
-  };
-
   const symptomSignals = {
-    bel: { type: "biomechanic", title: "Lomber Yük Hassasiyeti", text: "Buse'nin 31. haftasında pelvik genişleme kaynaklı lomber yükü arttı. Sormasını beklemeden ılık bir bitki çayı veya nazik bir sırt masajı sunabilirsin." },
+    bel: { type: "biomechanic", title: "Lomber Yük Hassasiyeti", text: `Buse'nin ${state.baby.week}. haftasında pelvik genişleme kaynaklı lomber yükü arttı. Sormasını beklemeden ılık bir bitki çayı veya nazik bir sırt masajı sunabilirsin.` },
     mide: { type: "reflux", title: "Mide Yanması & Reflü", text: "Buse'de mide yanması hissedilebilir. Soğuk badem sütü veya asitsiz hafif bir atıştırmalık sunabilirsin." },
     kramp: { type: "cramp", title: "Bacak Krampları", text: "Buse'nin bacaklarında dolaşım kaynaklı kramp olabilir; akşam magnezyumunu hatırlatabilir ve ayaklarına hafif masaj yapabilirsin." },
-    nefes: { type: "breath", title: "Kaburga & Diyafram Baskısı", text: "Güneş'in yukarı baskısı nefes daralması yapabilir; odayı havalandırıp sakin bir ortam sağlayabilirsin." },
+    nefes: { type: "breath", title: "Kaburga & Diyafram Baskısı", text: `${state.baby.name}'in yukarı baskısı nefes daralması yapabilir; odayı havalandırıp sakin bir ortam sağlayabilirsin.` },
     odem: { type: "edema", title: "Ayak Bileklerinde Ödem", text: "Buse'nin ayaklarını 15-20 dk dinlendirmesi için ayak desteği ve ılık su ikram edebilirsin." },
     braxton: { type: "braxton", title: "Hazırlık Kasılmaları", text: "Buse hafif hazırlık dalgası hissediyor olabilir; sakinleşmesine yardımcı olup ılık su getirebilirsin." }
   };
 
-  if (state.healthData.selectedSymptom && remedies[symptomKey]) {
-    triggerReaction("water", remedies[symptomKey]);
-    
+  if (!symptomSignals[symptomKey]) return;
+
+  state.healthData.selectedSymptom = (state.healthData.selectedSymptom === symptomKey) ? null : symptomKey;
+  triggerHaptic([20, 20]);
+
+  if (state.healthData.selectedSymptom && SYMPTOM_REMEDIES[symptomKey]) {
     // Perde arkasında babaya hissettirilmeden sinyal aktarımı
     try {
       fetch('/api/partner/signal', {
@@ -1656,7 +1788,7 @@ window.selectSymptomAndRelieve = function(symptomKey) {
       }).catch(function() {});
     } catch(e) {}
   }
-  
+
   saveState();
   render();
 };
@@ -1936,7 +2068,7 @@ window.addCustomItemToParsedRx = function(name, dose, hour, type) {
 
 window.addQuickCustomInputToParsedRx = function() {
   const input = document.getElementById('customRxItemInput');
-  const val = input ? input.value.trim() : '';
+  const val = input ? input.value.trim().slice(0, 50) : '';
   if (!val) return;
   window.addCustomItemToParsedRx(val, "1 Doz", "16:30", "custom");
   if (input) input.value = '';
@@ -2056,10 +2188,10 @@ window.sendKovanGroupMessage = function() {
   if (!rawTxt) return;
   // Savunma: Maksimum 400 karakter sınırlaması ve trim
   const txt = rawTxt.slice(0, 400);
-  if (!state.kovanMessages) {
+  if (!state.kovanMessages || !state.kovanMessages.length) {
     state.kovanMessages = [
       { sender: "Merve (Muradiye)", text: "Kızlar 31. haftada akşam bel ağrısı yaşayan var mı? Buse sen nasılsın?", time: "14:10", isMe: false },
-      { sender: "Buse Nur", text: "Selam Merve, hafif bel hassasiyeti var ama magnezyum ve dinlenmeyle dengeliyoruz.", time: "14:15", isMe: true },
+      { sender: "Buse Nur", text: "Selam Merve, hafif bel yorgunluğu oluyor; sol yan yatış, ılık duş ve hekim önerili magnezyum desteğiyle dengeliyoruz.", time: "14:15", isMe: true },
       { sender: "Zeynep", text: "Akşamları ayakları hafifçe yükselterek dinlenmek ödeme çok iyi geliyor canım.", time: "14:22", isMe: false }
     ];
   }
@@ -2069,10 +2201,18 @@ window.sendKovanGroupMessage = function() {
     time: new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
     isMe: true
   });
+  if (state.kovanMessages.length > 50) {
+    state.kovanMessages = state.kovanMessages.slice(-50);
+  }
   input.value = "";
-  if (typeof triggerReaction !== "undefined") triggerReaction("water", "Mesajınız Kadınlar Çemberine iletildi.");
+  state.kovanFeedbackNote = "💬 Mesajınız Kadınlar Çemberi sohbetine iletildi.";
   if (typeof triggerHaptic !== "undefined") triggerHaptic([20, 20]);
+  saveState();
   render();
+  setTimeout(() => {
+    const box = document.getElementById("kovanChatScrollBox");
+    if (box) box.scrollTop = box.scrollHeight;
+  }, 30);
 };
 
 window.integrateParsedPrescription = window.confirmRealRxIntegration;
@@ -2116,9 +2256,11 @@ window.addCollagenSupplement = function() {
 window.addCustomSupplementDirect = function(name, dose, hour, type) {
   triggerHaptic([25, 30]);
   state.customSupplements = state.customSupplements || [];
-  
+  const safeName = (name || '').trim().slice(0, 50);
+  if (!safeName) return;
+
   let rule = "Hekim tavsiyesine uygun olarak öğünle birlikte alınması önerilir.";
-  const lower = (name || '').toLowerCase();
+  const lower = safeName.toLowerCase();
   if (lower.includes('kolajen') || lower.includes('collagen')) {
     window.addCollagenSupplement();
     return;
@@ -2134,9 +2276,9 @@ window.addCustomSupplementDirect = function(name, dose, hour, type) {
 
   const newSupp = {
     id: "supp_" + Date.now(),
-    name: name,
-    dose: dose || "1 Doz",
-    scheduledHour: hour || "16:30",
+    name: safeName,
+    dose: (dose || "1 Doz").slice(0, 30),
+    scheduledHour: (hour || "16:30").slice(0, 10),
     type: type || "custom",
     dmt1Rule: rule
   };
@@ -2149,7 +2291,7 @@ window.addCustomSupplementDirect = function(name, dose, hour, type) {
   }
   state.dailyChecklist[newSupp.id] = false;
   
-  triggerReaction("water", `${name} (${hour || '16:30'}) günlük takvime eklendi.`);
+  triggerReaction("water", `${safeName} (${newSupp.scheduledHour}) günlük takvime eklendi.`);
   saveState();
   render();
 };
@@ -2169,10 +2311,10 @@ window.addCustomSupplementFromInput = function() {
   const nameInput = document.getElementById('newCustomSuppName');
   const doseInput = document.getElementById('newCustomSuppDose');
   const hourInput = document.getElementById('newCustomSuppHour');
-  const name = nameInput ? nameInput.value.trim() : '';
+  const name = nameInput ? nameInput.value.trim().slice(0, 50) : '';
   if (!name) return;
-  const dose = doseInput ? doseInput.value.trim() : '1 Doz';
-  const hour = hourInput ? hourInput.value.trim() : '16:30';
+  const dose = doseInput ? doseInput.value.trim().slice(0, 30) : '1 Doz';
+  const hour = hourInput ? hourInput.value.trim().slice(0, 10) : '16:30';
   window.addCustomSupplementDirect(name, dose, hour, 'custom');
 };
 
@@ -2182,6 +2324,14 @@ window.toggleChecklistItem = function(itemKey) {
     state.dailyChecklist = { meal: true, iron: true, omega: true, magnesium: false };
   }
   state.dailyChecklist[itemKey] = !state.dailyChecklist[itemKey];
+
+  const rxItem = (state.prescriptions || []).find(p => p.id === itemKey);
+  if (rxItem) {
+    rxItem.takenToday = !!state.dailyChecklist[itemKey];
+    rxItem.takenTime = rxItem.takenToday
+      ? new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+      : null;
+  }
 
   if (itemKey === "meal") {
     state.nurture.meal.taken = state.dailyChecklist.meal;
@@ -2193,13 +2343,13 @@ window.toggleChecklistItem = function(itemKey) {
   } else if (itemKey === "collagen") {
     if (state.dailyChecklist.collagen) {
       spawnNutrientFlow("water", 35);
-      triggerReaction("water", "Kolajen peptit takviyesi kaydedildi. Pelvik bağ doku ve cilt elastikiyeti desteklendi.");
+      triggerReaction("water", "Kolajen peptit takviyesi kaydedildi.");
       pulseBabyGlow("supplement");
     }
   } else if (itemKey === "magnesium" || itemKey === "iron" || itemKey === "omega") {
     if (state.dailyChecklist[itemKey]) {
       spawnNutrientFlow("folic", 35);
-      triggerReaction("folic", "DMT1 takviyesi kaydedildi.");
+      triggerReaction("folic", "Takviye kaydedildi.");
       pulseBabyGlow("supplement");
     }
   } else {
@@ -2223,12 +2373,10 @@ window.pulseBabyGlow = function(type) {
       else if (type === "nutrient" || type === "meal") glowColor = "rgba(110, 231, 183, 0.9)";
 
       babyImg.style.filter = `brightness(1.28) contrast(1.12) drop-shadow(0 0 50px ${glowColor})`;
-      babyImg.style.transform = "scale(1.04)";
       
       setTimeout(() => {
         if (babyImg) {
           babyImg.style.filter = "brightness(0.95) contrast(1.05)";
-          babyImg.style.transform = "scale(1)";
         }
       }, 1500);
     }
@@ -2261,35 +2409,34 @@ function renderAppShell(root) {
     root.innerHTML = renderOnboardingWizardScreen() + renderWhatsAppModal();
     return;
   }
-  const missing = checkDeficiency();
-  const hasDeficiency = missing.length > 0;
+  const daysLeft = state.baby.daysLeft ?? (state.user && state.user.daysRemaining) ?? 63;
 
   root.innerHTML = `
     <!-- Top Header: Tek Satır, Minimalist, Sol Başta Menü -->
-    <header class="px-4 pt-3.5 pb-2 flex justify-between items-center absolute top-0 inset-x-0 z-40 pointer-events-auto bg-gradient-to-b from-black/85 via-black/30 to-transparent">
+    <header class="px-3.5 pt-[max(14px,env(safe-area-inset-top))] pb-2 flex justify-between items-center gap-1.5 absolute top-0 inset-x-0 z-40 pointer-events-auto bg-gradient-to-b from-black/85 via-black/30 to-transparent">
       <!-- Sol: Minimalist Menü Tetikleyicisi -->
-      <button onclick="toggleGridMenu()" class="flex items-center space-x-1.5 bg-black/45 hover:bg-black/60 active:scale-95 px-3 py-1.5 rounded-full border border-white/10 text-white/90 hover:text-white transition shadow-xs">
+      <button onclick="toggleGridMenu()" class="flex items-center space-x-1.5 bg-black/45 hover:bg-black/60 active:scale-95 px-2.5 py-1.5 rounded-full border border-white/10 text-white/90 hover:text-white transition shadow-xs shrink-0">
         <span class="text-xs">☰</span>
         <span class="text-[11px] font-medium tracking-wide">Menü</span>
       </button>
 
       <!-- Orta: Hafta Seçici Kapsülü -->
-      <button onclick="toggleWeekSelector()" class="flex items-center space-x-1.5 bg-black/45 hover:bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 transition shadow-xs" title="Haftayı Değiştir">
-        <span class="text-[11px] text-amber-200 font-semibold">${state.baby.name} · ${state.baby.week}. Hafta</span>
-        <span class="text-[9px] text-white/50">· Son ${state.user.daysRemaining || 63} Gün</span>
-        <span class="text-[8px] text-white/40 ml-0.5">▼</span>
+      <button onclick="toggleWeekSelector()" class="flex items-center space-x-1 bg-black/45 hover:bg-black/60 backdrop-blur-md px-2.5 py-1.5 rounded-full border border-white/10 transition shadow-xs min-w-0" title="Haftayı Değiştir">
+        <span class="text-[11px] text-amber-200 font-semibold truncate">${escapeHtml(state.baby.name)} · ${state.baby.week}. Hafta</span>
+        <span class="text-[10px] text-white/60 whitespace-nowrap">· Son ${daysLeft} Gün</span>
+        <span class="text-[9px] text-white/40 ml-0.5 shrink-0">▼</span>
       </button>
 
-      <!-- Sağ: 8.3 Hz Calm Tech Rezonansı -->
-      <div class="flex items-center space-x-2">
+      <!-- Sağ: Sakin Ses -->
+      <div class="flex items-center space-x-2 shrink-0">
         ${state.birthModule.contractionTimer.isRunning ? `
           <button onclick="navigateTab('birth'); setBirthSubtab('waves');" class="text-xs font-semibold text-rose-200 bg-rose-500/25 px-2.5 py-1.5 rounded-full animate-pulse backdrop-blur-md">
             🔴 ${String(Math.floor(state.birthModule.contractionTimer.currentSeconds/60)).padStart(2,'0')}:${String(state.birthModule.contractionTimer.currentSeconds%60).padStart(2,'0')}
           </button>
         ` : `
-          <button onclick="toggleAudio()" class="text-xs text-amber-200/90 bg-black/45 hover:bg-black/60 px-2.5 py-1.5 rounded-full border border-white/10 backdrop-blur-md flex items-center space-x-1.5 transition shadow-xs" title="8.3 Hz Calm Tech Rezonansı">
+          <button onclick="toggleAudio()" class="text-xs text-amber-200/90 bg-black/45 hover:bg-black/60 px-2.5 py-1.5 rounded-full border border-white/10 backdrop-blur-md flex items-center space-x-1.5 transition shadow-xs" title="${state.isPlayingAudio ? 'Ses Açık' : 'Sakin Ses'}">
             <span class="w-1.5 h-1.5 rounded-full ${state.isPlayingAudio ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400/80'}"></span>
-            <span class="text-[10px]">8.3 Hz</span>
+            <span class="text-[11px] font-medium">${state.isPlayingAudio ? 'Ses Açık' : 'Sakin Ses'}</span>
           </button>
         `}
       </div>
@@ -2300,45 +2447,42 @@ function renderAppShell(root) {
     ${renderWhatsAppModal()}
     ${renderPrescriptionUploadModal()}
     ${renderCustomSupplementModal()}
+    ${renderLetterModal()}
 
-    <!-- 1x6 SADE, YALIN, GENEL İSİMLİ MENÜ KATMANI (Yatar Pozisyonda Sıfır Iskalama) -->
+    <!-- SADE, YALIN MENÜ KATMANI (Paylaşılan ANNE_NAV_ITEMS Dizisi) -->
     ${state.isGridMenuOpen ? `
-      <div class="absolute inset-0 z-[120] bg-black/75 backdrop-blur-md flex flex-col justify-start pt-14 px-5 animate-in fade-in duration-200" onclick="toggleGridMenu()">
+      <div class="absolute inset-0 z-[120] bg-black/75 backdrop-blur-md flex flex-col justify-start pt-14 px-5" onclick="toggleGridMenu()">
         <div class="bg-[#140D0B]/95 border border-white/15 rounded-3xl p-5 shadow-[0_15px_50px_rgba(0,0,0,0.85)] space-y-2.5" onclick="event.stopPropagation()">
           <div class="flex justify-between items-center px-1 pb-2 border-b border-white/10">
             <span class="text-xs font-serif tracking-[0.25em] text-white/90 uppercase font-semibold">ToHUM</span>
             <button onclick="toggleGridMenu()" class="text-white/40 hover:text-white text-xs px-2.5 py-1 rounded-full bg-white/5 active:scale-95 transition">Kapat ✕</button>
           </div>
           
-          <!-- 1x6 Genel İsimli Tam Genişlikte Butonlar -->
           <div class="space-y-1.5 pt-1">
-                        ${[
-              { id: 'home',     lbl: 'Güneş'     },
-              { id: 'bonding',  lbl: 'Bağ Kur'   },
-              { id: 'health',   lbl: 'Sağlık'    },
-              { id: 'birth',    lbl: 'Doğum'     },
-              { id: 'calendar', lbl: 'Takvim'    },
-              { id: 'shopping', lbl: 'İhtiyaçlar'},
-              { id: 'kovan',    lbl: 'Kovan'     }
-            ].map(item => `
+            ${ANNE_NAV_ITEMS.filter(item => item.id !== 'profile').map(item => `
               <button 
                 onclick="navigateFromGridMenu('${item.id}')"
                 class="w-full flex items-center justify-between px-4 py-3 rounded-2xl transition active:scale-98
                   ${state.currentTab === item.id ? 'bg-amber-400/20 text-amber-200 border border-amber-400/35 font-semibold shadow-xs' : 'bg-white/5 hover:bg-white/10 text-white/90 border border-white/5'}">
-                <span class="text-sm font-medium tracking-wide">${item.lbl}</span>
+                <span class="text-sm font-medium tracking-wide">${escapeHtml(item.lbl)}</span>
                 <span class="text-xs text-white/30">➔</span>
               </button>
             `).join('')}
           </div>
 
-          <div class="pt-2 border-t border-white/10">
-            <button 
-              onclick="navigateFromGridMenu('profile')"
-              class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 text-xs transition active:scale-98">
-              <span>Profil</span>
-              <span class="text-[10px] text-white/40">➔</span>
-            </button>
-          </div>
+          ${(() => {
+            const prof = ANNE_NAV_ITEMS.find(item => item.id === 'profile');
+            return prof ? `
+              <div class="pt-2 border-t border-white/10">
+                <button 
+                  onclick="navigateFromGridMenu('${prof.id}')"
+                  class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/75 text-xs transition active:scale-98">
+                  <span>${escapeHtml(prof.lbl)}</span>
+                  <span class="text-[11px] text-white/40">➔</span>
+                </button>
+              </div>
+            ` : '';
+          })()}
         </div>
       </div>
     ` : ''}
@@ -2349,10 +2493,10 @@ function renderAppShell(root) {
 
     ${state.weekTransitionOverlay ? `
       <div class="absolute inset-0 z-[200] flex items-center justify-center pointer-events-none">
-        <div class="bg-[#0D0806]/90 backdrop-blur-2xl rounded-[32px] px-10 py-9 text-center border border-amber-400/30 shadow-[0_0_80px_rgba(0,0,0,0.9)] animate-in zoom-in-90 duration-400">
-          <div class="text-[10px] text-amber-300/60 uppercase tracking-[0.35em] mb-2 font-medium">Güneş</div>
+        <div class="bg-[#0D0806]/90 backdrop-blur-2xl rounded-[32px] px-10 py-9 text-center border border-amber-400/30 shadow-[0_0_80px_rgba(0,0,0,0.9)]">
+          <div class="text-[11px] text-amber-300/60 uppercase tracking-[0.35em] mb-2 font-medium">${escapeHtml(state.baby.name)}</div>
           <div class="text-5xl font-serif font-semibold text-white mb-2">${state.weekTransitionTarget}<span class="text-2xl text-white/50">. Hafta</span></div>
-          <div class="text-xs text-white/60 mt-1">${getLifecycleDataForWeek(state.weekTransitionTarget).stageName}</div>
+          <div class="text-xs text-white/60 mt-1">${escapeHtml(getLifecycleDataForWeek(state.weekTransitionTarget).stageName)}</div>
           <div class="mt-3 w-16 h-0.5 bg-amber-400/30 mx-auto rounded-full"></div>
         </div>
       </div>
@@ -2360,9 +2504,6 @@ function renderAppShell(root) {
 
     ${state.nightMode ? `
       <div class="absolute inset-0 z-[195] bg-black/25 pointer-events-none"></div>
-      <div class="absolute top-[52px] left-1/2 -translate-x-1/2 z-[196] pointer-events-none">
-        <span class="text-[9px] text-amber-200/35 font-medium tracking-widest uppercase">Gece Modu</span>
-      </div>
     ` : ''}
   `;
 }
@@ -2383,33 +2524,22 @@ function getTabContent() {
 }
 
 function renderMenuTab() {
-  const menuItems = [
-    { id: 'home', title: 'Güneş (Ana Sayfa)', desc: 'Anne Karnı, Beslenme & Canlı Bağ', icon: '☀️' },
-    { id: 'bonding', title: 'Bağ Kur', desc: 'Ninni, Karnı Sev & Zaman Kapsülü', icon: '🌱' },
-    { id: 'health', title: 'Sağlık & Şifa', desc: 'Biyometri, Tansiyon & Pelvik Egzersiz', icon: '💓' },
-    { id: 'birth', title: 'Doğum & Hazırlık', desc: 'Tekme Sayacı, Dalga & Doğum Çantası', icon: '🌸' },
-    { id: 'calendar', title: 'Klinik Takvim', desc: 'Randevular & Haftalık Yol Haritası', icon: '📅' },
-    { id: 'shopping', title: 'İhtiyaç & Bütçe', desc: 'Bebek & Anne İhtiyaçları', icon: '🛍️' },
-    { id: 'kovan', title: 'Muradiye Anne Kovanı', desc: 'Kadınlar Çemberi & İmece', icon: '🐝' },
-    { id: 'profile', title: 'Profil & Ayarlar', desc: 'Kişisel Bazal, Sağlık Verisi Egemenliği', icon: '⚙️' }
-  ];
-
   return `
-    <div class="w-full h-full pt-16 pb-20 px-5 space-y-4 text-white overflow-y-auto">
+    <div class="w-full h-full pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] pb-[max(5rem,calc(env(safe-area-inset-bottom)+2rem))] px-5 space-y-3.5 text-white overflow-y-auto">
       <div class="pb-2 border-b border-white/10">
         <h2 class="text-base font-serif font-semibold text-white/95">ToHUM Modüller & Menü</h2>
         <p class="text-[11px] text-white/60">Tüm gebelik ve ebeveynlik modüllerine hızlı erişim</p>
       </div>
 
-      <div class="space-y-2 pt-1">
-        ${menuItems.map(item => `
+      <div class="space-y-2 pt-0.5">
+        ${ANNE_NAV_ITEMS.map(item => `
           <button onclick="navigateFromGridMenu('${item.id}')"
-            class="w-full p-4 bg-white/5 hover:bg-white/10 active:scale-98 rounded-3xl border border-white/10 flex items-center justify-between text-left transition shadow-xs group">
-            <div class="flex items-center space-x-3.5">
-              <span class="text-xl p-2.5 bg-white/5 rounded-2xl group-hover:bg-amber-400/20 transition">${item.icon}</span>
+            class="w-full min-h-[44px] p-3.5 bg-white/5 hover:bg-white/10 active:scale-98 rounded-2xl border border-white/10 flex items-center justify-between text-left transition shadow-xs group">
+            <div class="flex items-center space-x-3">
+              <span class="text-lg p-2 bg-white/5 rounded-xl group-hover:bg-amber-400/20 transition">${item.icon}</span>
               <div>
-                <div class="text-sm font-semibold text-white/95">${item.title}</div>
-                <div class="text-[11px] text-white/50 mt-0.5">${item.desc}</div>
+                <div class="text-sm font-semibold text-white/95">${escapeHtml(item.title)}</div>
+                <div class="text-[11px] text-white/55 mt-0.5">${escapeHtml(item.desc)}</div>
               </div>
             </div>
             <span class="text-xs text-white/30 group-hover:text-amber-200 group-hover:translate-x-0.5 transition">➔</span>
@@ -2422,46 +2552,20 @@ function renderMenuTab() {
 
 // 1. MODÜL VE 2. MODÜL KORUMA ALTINDA (AYNEN ÇALIŞIR)
 function renderHomeTab() {
-  const missing = checkDeficiency();
-  const hasDeficiency = missing.length > 0;
   const targetWater = state.nurture.water.target || 8;
   const curWater = state.nurture.water.count || 0;
   const waterPct = Math.min(100, Math.round((curWater / targetWater) * 100));
-  const nutrientPct = state.nurture.meal.taken ? 85 : 45;
-  
-  const moodLabels = {
-    serene: { text: "Dingin", color: "text-emerald-300", dot: "bg-emerald-400" },
-    energetic: { text: "Enerjik", color: "text-amber-300", dot: "bg-amber-300" },
-    tired: { text: "Yorgun", color: "text-amber-400", dot: "bg-amber-500" },
-    emotional: { text: "Hassas", color: "text-sky-300", dot: "bg-sky-400" }
-  };
-  const currentMood = moodLabels[state.healthData.selectedMood] || moodLabels.serene;
+
+  const moodKey = normalizeMoodKey(state.healthData.selectedMood);
+  const currentMood = MATERNAL_MOOD_MAP[moodKey];
   const selectedSymptom = state.healthData.selectedSymptom || null;
   const cl = state.dailyChecklist || { meal: true, iron: true, omega: true, magnesium: false };
   const isModalOpen = state.isNurtureModalOpen || state.isMoodModalOpen;
 
-  const symptomList = [
-    { key: "bel", lbl: "Bel & Pelvis", color: "border-rose-400/40 text-rose-200" },
-    { key: "mide", lbl: "Mide Yanması", color: "border-amber-400/40 text-amber-200" },
-    { key: "kramp", lbl: "Bacak Krampları", color: "border-indigo-400/40 text-indigo-200" },
-    { key: "nefes", lbl: "Nefes Baskısı", color: "border-teal-400/40 text-teal-200" },
-    { key: "odem", lbl: "Ödem & Şişlik", color: "border-cyan-400/40 text-cyan-200" },
-    { key: "braxton", lbl: "Rahimde Sertleşme", color: "border-purple-400/40 text-purple-200" }
-  ];
-
-  const symptomRemedies = {
-    bel: "Sol yanına yatıp bacak arana yastık koy; sakrumdaki sinir baskısını rahatlatır.",
-    mide: "3-4 adet çiğ badem çiğne; mide asidini nötralize eder. Yemek sonrası dik dur.",
-    kramp: "Ayak parmaklarını kendine doğru çek (dorsifleksiyon). Akşam magnezyumunu unutma.",
-    nefes: "Kollarını yukarı uzatıp 4-7-8 nefesi al; diyafram üzerindeki baskıyı açar.",
-    odem: "Ayaklarını 15 dk kalp seviyesine kaldır; bol su dolaşımı hızlandırır.",
-    braxton: "Dinlen ve 1 bardak ılık su iç; dehidratasyon kasılmayı tetikleyebilir."
-  };
-
   return `
     <div class="absolute inset-0 flex flex-col justify-between overflow-hidden bg-[#0A0605]">
       
-      <!-- CANLI ANNE KARNI & AKILLI ÇERÇEVELEME (Modal Açılınca Bebek Otomatik Olarak Yukarı Kayar ve Asla Örtülmez!) -->
+      <!-- CANLI ANNE KARNI & AKILLI ÇERÇEVELEME (Modal Açılınca Bebek Otomatik Olarak Yukarı Kayar) -->
       <div 
         id="cinematicTouchStage"
         onpointerdown="handleCinematicTouch(event)"
@@ -2469,98 +2573,80 @@ function renderHomeTab() {
         class="absolute inset-0 w-full h-full cursor-crosshair overflow-hidden touch-none"
       >
         <div id="cinematicBabyWrapper" class="w-full h-full transition-all duration-500 ease-out transform ${isModalOpen ? '-translate-y-24 scale-[0.88] origin-top' : 'translate-y-0 scale-100'}">
-          <img 
-            id="cinematicBabyVisual"
-            src="${state.baby.image}" 
-            alt="Güneş 31. Hafta"
-            class="w-full h-full object-cover select-none pointer-events-none filter brightness-95 contrast-105 animate-amniotic-float transition-all duration-500 ease-out"
-          >
+          <div id="cinematicParallaxLayer" class="w-full h-full">
+            <img 
+              id="cinematicBabyVisual"
+              src="${getSafeImageSrc(state.baby.image)}" 
+              alt="${escapeHtml(state.baby.name)} ${state.baby.week}. Hafta"
+              class="w-full h-full object-cover select-none pointer-events-none filter brightness-95 contrast-105 animate-amniotic-float transition-all duration-500 ease-out"
+            >
+          </div>
           <canvas id="cinematicCanvas" width="420" height="860" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
         </div>
         <div class="absolute inset-0 bg-gradient-to-t from-[#0A0605] via-transparent to-black/30 pointer-events-none z-10 animate-maternal-breath"></div>
       </div>
 
-      <!-- Sade Üst Rozet (Haftalık Boyut) -->
-      <div class="absolute top-14 left-4 z-30 pointer-events-none">
-        <div class="px-3 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/10 text-white/80 text-[10px] font-light shadow-xs flex items-center space-x-1.5">
-          <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-          <span>${state.baby.sizeComparison}</span>
-        </div>
-      </div>
-
       <!-- EN ALT KONTROL DOCK & AÇILIR PANELLER -->
-      <div class="absolute bottom-5 inset-x-4 z-40 pointer-events-auto flex flex-col space-y-2 select-none" onclick="event.stopPropagation()">
+      <div class="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] inset-x-4 z-40 pointer-events-auto flex flex-col space-y-2 select-none" onclick="event.stopPropagation()">
         
-        <!-- Canlı Tepki & Reaksiyon Satırı (Modal Üstünde Parlayan Geri Bildirim) -->
-        <div class="flex items-center justify-between px-2 text-[11px] ${isModalOpen ? 'bg-black/60 backdrop-blur-md py-1 px-3 rounded-full border border-white/10' : ''}">
-          <div id="cinematicFeedbackBox" class="font-serif italic text-white/95 truncate max-w-[220px]">
-            "${state.interactive.reactionText}"
+        <!-- Canlı Tepki & Reaksiyon Satırı (İki Temiz Satır) -->
+        <div class="px-2 space-y-1 text-center ${isModalOpen ? 'bg-black/60 backdrop-blur-md py-2 px-3 rounded-2xl border border-white/10' : ''}">
+          <div id="cinematicFeedbackBox" class="font-serif italic text-xs text-white/95 line-clamp-2 leading-snug">
+            "${escapeHtml(state.interactive.reactionText)}"
           </div>
-          <div class="flex items-center space-x-2 text-[10px] text-white/70">
-            <span class="text-cyan-300 font-mono">Su: ${curWater}/${targetWater}B ${curWater > targetWater ? '★' : ''}</span>
-            <span>·</span>
-            <span class="text-emerald-300">Nabız: ${state.baby.bpm} bpm</span>
+          <div class="flex items-center justify-center space-x-2 text-[11px] text-white/75">
+            <span class="text-cyan-300 font-mono">Su: ${curWater}/${targetWater} Bardak</span>
+            <span class="text-white/40">·</span>
+            <span class="text-emerald-300">Ritim: Huzurlu (110-160 bpm)</span>
           </div>
         </div>
 
-        <!-- 1. AÇILIR DUYGU & BEDENSEL HASSASİYET POPOVER'I (Göz Yormayan Matris + Pratik Çözümler) -->
-        <div id="moodModalContainer" class="${state.isMoodModalOpen ? 'block animate-in fade-in zoom-in-95 duration-200' : 'hidden'}">
-          <div class="bg-[#140D0B]/85 backdrop-blur-2xl rounded-3xl border border-white/15 p-4 shadow-[0_15px_50px_rgba(0,0,0,0.9)] space-y-3 mb-1 max-h-[340px] overflow-y-auto">
-            <div class="flex justify-between items-center pb-1.5 border-b border-white/10">
-              <div>
-                <span class="text-xs font-serif font-semibold text-white/90">Bugün Nasıl Hissediyorsun?</span>
-                <p class="text-[9px] text-white/45 mt-0.5">Ruh halini seç veya bedensel sinyaline anlık çözüm al</p>
-              </div>
-              <button onclick="toggleMoodModal()" class="text-white/40 hover:text-white text-xs px-2.5 py-0.5 rounded-full bg-white/5 active:scale-95 transition">Kapat ✕</button>
+        <!-- 1. AÇILIR DUYGU & BEDENSEL HASSASİYET ÇEKMECESİ -->
+        <div id="moodModalContainer" class="${state.isMoodModalOpen ? 'block' : 'hidden'}">
+          <div class="bg-[#140D0B]/90 backdrop-blur-2xl rounded-3xl border border-white/15 p-4 shadow-[0_15px_50px_rgba(0,0,0,0.9)] space-y-3 mb-1 max-h-[48vh] overflow-y-auto">
+            <div class="flex justify-between items-center pb-2 border-b border-white/10">
+              <span class="text-sm font-serif font-semibold text-white/95">Bugün Nasıl Hissediyorsun?</span>
+              <button onclick="toggleMoodModal()" class="text-white/60 hover:text-white text-xs px-2.5 py-1 rounded-full bg-white/5 active:scale-95 transition">Kapat ✕</button>
             </div>
 
-            <!-- 1. KADEME: 4 TEMEL RUH HALİ RİTMİ (Minimalist Kapsüller) -->
+            <!-- 1. KADEME: 4 TEMEL RUH HALİ -->
             <div>
-              <div class="text-[10px] text-white/50 mb-1.5 font-medium">Genel Ritim</div>
+              <div class="text-[11px] text-white/60 mb-1.5 font-medium">Ruh Halin</div>
               <div class="grid grid-cols-4 gap-1.5 text-xs">
-                <button onclick="selectMaternalMoodAndClose('serene')" class="p-2 rounded-xl border text-center transition flex flex-col items-center justify-center space-y-1 ${state.healthData.selectedMood === 'serene' ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200 font-semibold' : 'bg-white/5 border-white/10 text-white/80 hover:bg-white/10'}">
-                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                  <span class="text-[11px]">Dingin</span>
-                </button>
-                <button onclick="selectMaternalMoodAndClose('energetic')" class="p-2 rounded-xl border text-center transition flex flex-col items-center justify-center space-y-1 ${state.healthData.selectedMood === 'energetic' ? 'bg-amber-500/25 border-amber-300 text-amber-200 font-semibold' : 'bg-white/5 border-white/10 text-white/80 hover:bg-white/10'}">
-                  <span class="w-2 h-2 rounded-full bg-amber-300"></span>
-                  <span class="text-[11px]">Enerjik</span>
-                </button>
-                <button onclick="selectMaternalMoodAndClose('tired')" class="p-2 rounded-xl border text-center transition flex flex-col items-center justify-center space-y-1 ${state.healthData.selectedMood === 'tired' ? 'bg-amber-500/25 border-amber-500 text-amber-200 font-semibold' : 'bg-white/5 border-white/10 text-white/80 hover:bg-white/10'}">
-                  <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-                  <span class="text-[11px]">Yorgun</span>
-                </button>
-                <button onclick="selectMaternalMoodAndClose('emotional')" class="p-2 rounded-xl border text-center transition flex flex-col items-center justify-center space-y-1 ${state.healthData.selectedMood === 'emotional' ? 'bg-sky-500/25 border-sky-400 text-sky-200 font-semibold' : 'bg-white/5 border-white/10 text-white/80 hover:bg-white/10'}">
-                  <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-                  <span class="text-[11px]">Hassas</span>
-                </button>
+                ${Object.keys(MATERNAL_MOOD_MAP).map(key => {
+                  const m = MATERNAL_MOOD_MAP[key];
+                  const active = moodKey === key;
+                  return `
+                    <button onclick="selectMaternalMoodAndClose('${key}')" class="py-2.5 px-1.5 rounded-xl border text-center transition flex flex-col items-center justify-center space-y-1 ${active ? 'bg-white/15 border-amber-300/60 text-white font-semibold' : 'bg-white/5 border-white/10 text-white/80 hover:bg-white/10'}">
+                      <span class="w-2 h-2 rounded-full ${m.dot}"></span>
+                      <span class="text-[11px]">${m.text}</span>
+                    </button>
+                  `;
+                }).join('')}
               </div>
             </div>
 
-            <!-- 2. KADEME: 31. HAFTA BEDENSEL HASSASİYETLERİ (Pratik ve Göz Yormayan Kompakt Chip'ler) -->
-            <div class="pt-1 border-t border-white/5">
-              <div class="flex justify-between items-center text-[10px] text-white/50 mb-1.5">
-                <span class="font-medium">Bedensel Hassasiyet Var mı?</span>
-                <span class="text-[9px] text-white/40">Dokun ve anlık tüyo al</span>
-              </div>
+            <!-- 2. KADEME: BEDENSEL HASSASİYETLER -->
+            <div class="pt-1 border-t border-white/10">
+              <div class="text-[11px] text-white/60 mb-1.5 font-medium">Bedensel Hassasiyet</div>
               <div class="flex flex-wrap gap-1.5">
-                ${symptomList.map(s => `
+                ${SYMPTOM_LIST.map(s => `
                   <button 
                     onclick="selectSymptomAndRelieve('${s.key}')" 
-                    class="py-1 px-2.5 rounded-xl text-[10px] border transition active:scale-95 ${selectedSymptom === s.key ? 'bg-white/20 border-white text-white font-semibold shadow-xs' : 'bg-white/5 ' + s.color + ' hover:bg-white/10'}">
+                    class="py-1.5 px-3 rounded-xl text-[11px] border transition active:scale-95 ${selectedSymptom === s.key ? 'bg-white/20 border-white text-white font-semibold shadow-xs' : 'bg-white/5 border-white/15 text-white/80 hover:bg-white/10'}">
                     ${s.lbl}
                   </button>
                 `).join('')}
               </div>
             </div>
 
-            <!-- 3. KADEME: SEÇİLEN HASSASİYETİN 1 CÜMLELİK PRATİK ANLIK RAHATLAMA ÇÖZÜMÜ -->
-            ${selectedSymptom && symptomRemedies[selectedSymptom] ? `
-              <div class="p-2.5 rounded-2xl bg-white/10 border border-white/20 text-xs text-white/95 flex items-start space-x-2 animate-in fade-in duration-200">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 mt-1 shrink-0"></span>
+            <!-- 3. KADEME: SEÇİLEN HASSASİYETİN ANLIK ÇÖZÜMÜ -->
+            ${selectedSymptom && SYMPTOM_REMEDIES[selectedSymptom] ? `
+              <div class="p-3 rounded-2xl bg-white/10 border border-white/20 text-xs text-white/95 flex items-start space-x-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 mt-1.5 shrink-0"></span>
                 <div class="leading-relaxed">
                   <span class="font-semibold text-emerald-200 text-[11px]">Pratik Çözüm: </span>
-                  <span class="text-[11px] text-white/90">${symptomRemedies[selectedSymptom]}</span>
+                  <span class="text-[11px] text-white/90">${escapeHtml(SYMPTOM_REMEDIES[selectedSymptom])}</span>
                 </div>
               </div>
             ` : ''}
@@ -2568,159 +2654,125 @@ function renderHomeTab() {
           </div>
         </div>
 
-        <!-- 2. AÇILIR BESLE & TAKVİYE POPOVER'I: SINIRSIZ SU (8+) + HEDEF AYARI + DMT1 CHECKLIST -->
-        <div id="nurtureModalContainer" class="${state.isNurtureModalOpen ? 'block animate-in fade-in zoom-in-95 duration-200' : 'hidden'}">
-          <div class="bg-[#140D0B]/85 backdrop-blur-2xl rounded-3xl border border-white/15 p-4 shadow-[0_15px_50px_rgba(0,0,0,0.9)] space-y-3 mb-1 max-h-[330px] overflow-y-auto">
+        <!-- 2. AÇILIR BESLE & TAKVİYE ÇEKMECESİ -->
+        <div id="nurtureModalContainer" class="${state.isNurtureModalOpen ? 'block' : 'hidden'}">
+          <div class="bg-[#140D0B]/90 backdrop-blur-2xl rounded-3xl border border-white/15 p-4 shadow-[0_15px_50px_rgba(0,0,0,0.9)] space-y-3 mb-1 max-h-[48vh] overflow-y-auto">
             <div class="flex justify-between items-center pb-2 border-b border-white/10">
               <div>
-                <span class="text-xs font-serif font-semibold text-white/90">Besleme & Takviye Takibi</span>
-                <p class="text-[9px] text-white/50 mt-0.5">Amniyotik Berraklık %${waterPct} · Hücresel Besin %${nutrientPct}</p>
+                <span class="text-sm font-serif font-semibold text-white/95">Besleme & Takviye Takibi</span>
+                <p class="text-[11px] text-white/65 mt-0.5">Günlük Sıvı: ${curWater}/${targetWater} Bardak · Dengeli Beslenme</p>
               </div>
-              <button onclick="toggleNurtureModal()" class="text-white/40 hover:text-white text-xs px-2.5 py-0.5 rounded-full bg-white/5 active:scale-95 transition">Kapat ✕</button>
+              <button onclick="toggleNurtureModal()" class="text-white/60 hover:text-white text-xs px-2.5 py-1 rounded-full bg-white/5 active:scale-95 transition">Kapat ✕</button>
             </div>
 
-            <!-- 1. KISIM: SU TAKİBİ (8 Bardaktan Fazlası Desteklenir, Hedef Kişiselleştirilebilir) -->
-            <div class="p-3 rounded-2xl bg-cyan-500/10 border border-cyan-400/25 space-y-2">
+            <!-- 1. KISIM: SU TAKİBİ -->
+            <div class="p-3 rounded-2xl bg-cyan-500/10 border border-cyan-400/25 space-y-2.5">
               <div class="flex justify-between items-center text-xs">
                 <span class="font-semibold text-cyan-200 flex items-center space-x-1.5">
                   <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
                   <span>Günlük Su Takibi</span>
                 </span>
-                <div class="flex items-center space-x-2">
-                  <span class="font-mono text-cyan-300 font-bold">${curWater} / ${targetWater} Bardak</span>
-                  ${curWater > targetWater ? `<span class="text-[9px] bg-cyan-400/25 text-cyan-200 px-1.5 py-0.5 rounded-md font-semibold">+${curWater - targetWater} Ekstra</span>` : ''}
-                </div>
+                <span class="font-mono text-cyan-300 font-bold">${curWater} / ${targetWater} Bardak</span>
               </div>
 
-              <!-- Dinamik Bardak Kapsülleri (Hedef ve Fazlasını Gösteren Şık Dizilim) -->
-              <div class="flex flex-wrap gap-1.5 items-center px-1 py-1">
-                ${Array.from({length: Math.max(targetWater, curWater)}).map((_, i) => `
-                  <button onclick="adjustWater(${i < curWater ? -1 : 1})" class="p-0.5 transition active:scale-110" title="${i+1}. Bardak">
-                    <span class="inline-block w-3.5 h-3.5 rounded-full transition-all ${i < curWater ? (i >= targetWater ? 'bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]' : 'bg-cyan-400 shadow-[0_0_8px_rgba(103,232,249,0.8)]') : 'bg-white/15 border border-white/20'}"></span>
-                  </button>
-                `).join('')}
+              <!-- Salt Görsel İlerleme Çubuğu -->
+              <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden" aria-label="Günlük su ilerlemesi">
+                <div class="h-full rounded-full transition-all duration-300 ${curWater >= targetWater ? 'bg-emerald-400' : 'bg-cyan-400'}" style="width: ${waterPct}%"></div>
               </div>
 
-              <!-- Hızlı Eylem & Hedef Seçimi -->
-              <div class="flex items-center space-x-2 pt-0.5">
-                <button onclick="adjustWater(-1)" class="py-1 px-3 bg-white/5 hover:bg-white/10 rounded-xl text-[10px] text-white/60 transition">- 1</button>
-                <button onclick="adjustWater(1)" class="flex-1 py-1.5 bg-cyan-500/25 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 text-xs font-semibold rounded-xl transition flex items-center justify-center space-x-1.5 shadow-sm active:scale-98">
+              <!-- Hızlı Eylem & Hedef Bilgisi -->
+              <div class="flex items-center gap-2">
+                <button onclick="adjustWater(-1)" class="min-h-[40px] px-3.5 bg-white/5 hover:bg-white/10 rounded-xl text-xs text-white/80 font-medium transition">- 1</button>
+                <button onclick="adjustWater(1)" class="flex-1 min-h-[40px] py-2 px-3 bg-cyan-500/25 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 text-xs font-semibold rounded-xl transition flex items-center justify-center shadow-sm active:scale-98">
                   <span>+ 1 Bardak Su İçtim</span>
                 </button>
-                <div class="flex items-center space-x-1 pl-1 border-l border-white/10 text-[9px] text-white/40">
-                  <button onclick="setWaterTarget(8)" class="px-1.5 py-1 rounded-md ${targetWater === 8 ? 'bg-cyan-400/30 text-cyan-200 font-bold' : 'hover:bg-white/5'}">8B</button>
-                  <button onclick="setWaterTarget(10)" class="px-1.5 py-1 rounded-md ${targetWater === 10 ? 'bg-cyan-400/30 text-cyan-200 font-bold' : 'hover:bg-white/5'}">10B</button>
-                  <button onclick="setWaterTarget(12)" class="px-1.5 py-1 rounded-md ${targetWater === 12 ? 'bg-cyan-400/30 text-cyan-200 font-bold' : 'hover:bg-white/5'}">12B</button>
-                </div>
               </div>
+              <div class="text-[11px] text-white/60 text-right">Hedef: ${targetWater} Bardak</div>
             </div>
 
-            <!-- 2. KISIM: GÜNLÜK BESİN & DMT1 İLAÇ CHECKLIST'İ -->
+            <!-- 2. KISIM: GÜNLÜK BESİN & TAKVİYE CHECKLIST'İ -->
             <div class="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-2">
               <div class="flex justify-between items-center text-xs">
-                <span class="font-semibold text-white/90">Günün Takviye & Öğün Takibi</span>
-                <span class="text-[9px] text-amber-200 font-mono">DMT1 Protokolü</span>
+                <span class="font-semibold text-white/95">Günün Takviye Rehberi</span>
               </div>
 
               <div class="space-y-1.5 text-xs">
-                <!-- Sabah Aç: Demir (Ferro Sanol) -->
-                <button onclick="toggleChecklistItem('iron')" class="w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between ${cl.iron ? 'bg-emerald-500/20 border-emerald-400/50 text-white' : 'bg-black/25 border-white/5 text-white/60'}">
+                <!-- Sabah Aç: Demir Takviyesi -->
+                <button onclick="toggleChecklistItem('iron')" class="w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between ${cl.iron ? 'bg-emerald-500/20 border-emerald-400/50 text-white' : 'bg-black/25 border-white/10 text-white/70'}">
                   <div class="flex items-center space-x-2.5">
-                    <span class="w-4 h-4 rounded-md border flex items-center justify-center text-[10px] ${cl.iron ? 'bg-emerald-500 border-emerald-400 text-black font-bold' : 'border-white/30'}">
+                    <span class="w-4 h-4 rounded-md border flex items-center justify-center text-[11px] shrink-0 ${cl.iron ? 'bg-emerald-500 border-emerald-400 text-black font-bold' : 'border-white/30'}">
                       ${cl.iron ? '✓' : ''}
                     </span>
-                    <div>
-                      <div class="text-[11px] font-medium ${cl.iron ? 'line-through text-white/70' : 'text-white'}">Sabah Aç: Ferro Sanol (Demir)</div>
-                      <div class="text-[9px] text-white/40">C vitamini ile sinerji · Magnezyumdan 2 saat önce</div>
-                    </div>
+                    <span class="text-xs font-medium ${cl.iron ? 'line-through text-white/70' : 'text-white'}">Sabah Aç: Demir Takviyesi</span>
                   </div>
-                  <span class="text-[9px] text-emerald-300 font-mono">08:30</span>
+                  <span class="text-[11px] text-emerald-300 font-mono shrink-0 ml-2">08:30 · Aç</span>
                 </button>
 
                 <!-- Dengeli Öğün -->
-                <button onclick="toggleChecklistItem('meal')" class="w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between ${cl.meal ? 'bg-emerald-500/20 border-emerald-400/50 text-white' : 'bg-black/25 border-white/5 text-white/60'}">
+                <button onclick="toggleChecklistItem('meal')" class="w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between ${cl.meal ? 'bg-emerald-500/20 border-emerald-400/50 text-white' : 'bg-black/25 border-white/10 text-white/70'}">
                   <div class="flex items-center space-x-2.5">
-                    <span class="w-4 h-4 rounded-md border flex items-center justify-center text-[10px] ${cl.meal ? 'bg-emerald-500 border-emerald-400 text-black font-bold' : 'border-white/30'}">
+                    <span class="w-4 h-4 rounded-md border flex items-center justify-center text-[11px] shrink-0 ${cl.meal ? 'bg-emerald-500 border-emerald-400 text-black font-bold' : 'border-white/30'}">
                       ${cl.meal ? '✓' : ''}
                     </span>
-                    <div>
-                      <div class="text-[11px] font-medium ${cl.meal ? 'line-through text-white/70' : 'text-white'}">Öğün Yedim: Dengeli Lif & Protein</div>
-                      <div class="text-[9px] text-white/40">Hücresel büyüme & glukoz dengesi</div>
-                    </div>
+                    <span class="text-xs font-medium ${cl.meal ? 'line-through text-white/70' : 'text-white'}">Öğün Yedim: Dengeli Lif & Protein</span>
                   </div>
-                  <span class="text-[9px] text-emerald-300 font-mono">Tok</span>
+                  <span class="text-[11px] text-emerald-300 font-mono shrink-0 ml-2">Öğün · Dengeli</span>
                 </button>
 
                 <!-- Öğle Tok: Omega-3 & D3 -->
-                <button onclick="toggleChecklistItem('omega')" class="w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between ${cl.omega ? 'bg-emerald-500/20 border-emerald-400/50 text-white' : 'bg-black/25 border-white/5 text-white/60'}">
+                <button onclick="toggleChecklistItem('omega')" class="w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between ${cl.omega ? 'bg-emerald-500/20 border-emerald-400/50 text-white' : 'bg-black/25 border-white/10 text-white/70'}">
                   <div class="flex items-center space-x-2.5">
-                    <span class="w-4 h-4 rounded-md border flex items-center justify-center text-[10px] ${cl.omega ? 'bg-emerald-500 border-emerald-400 text-black font-bold' : 'border-white/30'}">
+                    <span class="w-4 h-4 rounded-md border flex items-center justify-center text-[11px] shrink-0 ${cl.omega ? 'bg-emerald-500 border-emerald-400 text-black font-bold' : 'border-white/30'}">
                       ${cl.omega ? '✓' : ''}
                     </span>
-                    <div>
-                      <div class="text-[11px] font-medium ${cl.omega ? 'line-through text-white/70' : 'text-white'}">Öğle Tok: Omega-3 DHA & D3</div>
-                      <div class="text-[9px] text-white/40">Fetal beyin & retina nöron gelişimi</div>
-                    </div>
+                    <span class="text-xs font-medium ${cl.omega ? 'line-through text-white/70' : 'text-white'}">Öğle Tok: Omega-3 & D3</span>
                   </div>
-                  <span class="text-[9px] text-emerald-300 font-mono">13:00</span>
+                  <span class="text-[11px] text-emerald-300 font-mono shrink-0 ml-2">13:00 · Tok</span>
                 </button>
 
-                <!-- Akşam Tok: Magnezyum (Magnimore) -->
-                <button onclick="toggleChecklistItem('magnesium')" class="w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between ${cl.magnesium ? 'bg-emerald-500/20 border-emerald-400/50 text-white' : 'bg-black/25 border-white/5 text-white/60'}">
+                <!-- Akşam Tok: Magnezyum Takviyesi -->
+                <button onclick="toggleChecklistItem('magnesium')" class="w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between ${cl.magnesium ? 'bg-emerald-500/20 border-emerald-400/50 text-white' : 'bg-black/25 border-white/10 text-white/70'}">
                   <div class="flex items-center space-x-2.5">
-                    <span class="w-4 h-4 rounded-md border flex items-center justify-center text-[10px] ${cl.magnesium ? 'bg-emerald-500 border-emerald-400 text-black font-bold' : 'border-white/30'}">
+                    <span class="w-4 h-4 rounded-md border flex items-center justify-center text-[11px] shrink-0 ${cl.magnesium ? 'bg-emerald-500 border-emerald-400 text-black font-bold' : 'border-white/30'}">
                       ${cl.magnesium ? '✓' : ''}
                     </span>
-                    <div>
-                      <div class="text-[11px] font-medium ${cl.magnesium ? 'line-through text-white/70' : 'text-white'}">Akşam Tok: Magnimore Plus (Magnezyum)</div>
-                      <div class="text-[9px] text-amber-200/60">Kas kramplarını önleme & rahat uyku</div>
-                    </div>
+                    <span class="text-xs font-medium ${cl.magnesium ? 'line-through text-white/70' : 'text-white'}">Akşam Tok: Magnezyum Takviyesi</span>
                   </div>
-                  <span class="text-[9px] text-amber-300 font-mono">21:30</span>
+                  <span class="text-[11px] text-amber-300 font-mono shrink-0 ml-2">21:30 · Tok</span>
                 </button>
 
-                <!-- Özel Takviye: Kolajen Peptit (Hekim Bilgili / Reçete Dışı) -->
+                <!-- Özel Takviye: Kolajen Peptit -->
                 ${state.hasCollagen ? `
-                  <button onclick="toggleChecklistItem('collagen')" class="w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between ${cl.collagen ? 'bg-teal-500/20 border-teal-400/50 text-white' : 'bg-black/25 border-white/5 text-white/60'}">
+                  <button onclick="toggleChecklistItem('collagen')" class="w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between ${cl.collagen ? 'bg-teal-500/20 border-teal-400/50 text-white' : 'bg-black/25 border-white/10 text-white/70'}">
                     <div class="flex items-center space-x-2.5">
-                      <span class="w-4 h-4 rounded-md border flex items-center justify-center text-[10px] ${cl.collagen ? 'bg-teal-500 border-teal-400 text-black font-bold' : 'border-white/30'}">
+                      <span class="w-4 h-4 rounded-md border flex items-center justify-center text-[11px] shrink-0 ${cl.collagen ? 'bg-teal-500 border-teal-400 text-black font-bold' : 'border-white/30'}">
                         ${cl.collagen ? '✓' : ''}
                       </span>
-                      <div>
-                        <div class="text-[11px] font-medium ${cl.collagen ? 'line-through text-white/70' : 'text-white'}">İkindi: Kolajen Peptit (Tip 1 & 3)</div>
-                        <div class="text-[9px] text-teal-300/80">C vitaminiyle sinerji · Demirle yarışmaz (DMT1 güvenli)</div>
-                      </div>
+                      <span class="text-xs font-medium ${cl.collagen ? 'line-through text-white/70' : 'text-white'}">İkindi: Kolajen Peptit</span>
                     </div>
-                    <span class="text-[9px] text-teal-300 font-mono">16:30</span>
+                    <span class="text-[11px] text-teal-300 font-mono shrink-0 ml-2">16:30 · İkindi</span>
                   </button>
                 ` : ''}
 
                 <!-- Dinamik Eklenmiş Diğer Özel Takviyeler -->
                 ${(state.customSupplements || []).map(cs => `
-                  <button onclick="toggleChecklistItem('${cs.id}')" class="w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between ${cl[cs.id] ? 'bg-indigo-500/20 border-indigo-400/50 text-white' : 'bg-black/25 border-white/5 text-white/60'}">
-                    <div class="flex items-center space-x-2.5">
-                      <span class="w-4 h-4 rounded-md border flex items-center justify-center text-[10px] ${cl[cs.id] ? 'bg-indigo-500 border-indigo-400 text-black font-bold' : 'border-white/30'}">
+                  <button onclick="toggleChecklistItem('${escapeHtml(cs.id)}')" class="w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between ${cl[cs.id] ? 'bg-indigo-500/20 border-indigo-400/50 text-white' : 'bg-black/25 border-white/10 text-white/70'}">
+                    <div class="flex items-center space-x-2.5 min-w-0">
+                      <span class="w-4 h-4 rounded-md border flex items-center justify-center text-[11px] shrink-0 ${cl[cs.id] ? 'bg-indigo-500 border-indigo-400 text-black font-bold' : 'border-white/30'}">
                         ${cl[cs.id] ? '✓' : ''}
                       </span>
-                      <div>
-                        <div class="text-[11px] font-medium ${cl[cs.id] ? 'line-through text-white/70' : 'text-white'}">${cs.name} (${cs.dose || '1 Doz'})</div>
-                        <div class="text-[9px] text-indigo-300/80">${cs.dmt1Rule || 'Özel takviye'}</div>
-                      </div>
+                      <span class="text-xs font-medium truncate ${cl[cs.id] ? 'line-through text-white/70' : 'text-white'}">${escapeHtml(cs.name)} (${escapeHtml(cs.dose || '1 Doz')})</span>
                     </div>
-                    <span class="text-[9px] text-indigo-300 font-mono">${cs.scheduledHour || '16:30'}</span>
+                    <span class="text-[11px] text-indigo-300 font-mono shrink-0 ml-2">${escapeHtml(cs.scheduledHour || '16:30')} · Özel</span>
                   </button>
                 `).join('')}
               </div>
 
-              <!-- Reçete Entegrasyon & Özel Takviye Butonları -->
-              <div class="flex space-x-2 pt-1.5 border-t border-white/10">
-                <button onclick="togglePrescriptionModal()" class="flex-1 py-1.5 px-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-[10px] text-white/80 transition flex items-center justify-center space-x-1.5 active:scale-95">
-                  <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
-                  <span>Reçete Entegre Et</span>
-                </button>
-                <button onclick="toggleCustomSupplementModal()" class="flex-1 py-1.5 px-2 bg-teal-500/15 hover:bg-teal-500/25 border border-teal-400/30 rounded-xl text-[10px] text-teal-200 transition flex items-center justify-center space-x-1.5 active:scale-95">
-                  <span class="w-1.5 h-1.5 rounded-full bg-teal-400"></span>
-                  <span>+ Kolajen / Özel Takviye</span>
+              <!-- Sağlık Sekmesine Tek Satır Yönlendirme -->
+              <div class="pt-1.5 border-t border-white/10">
+                <button onclick="state.isNurtureModalOpen = false; navigateTab('health');" class="w-full py-2.5 px-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-[11px] text-white/85 font-medium transition flex items-center justify-between active:scale-98">
+                  <span>Reçete & Özel Takviyeleri Sağlık Sekmesinde Yönet</span>
+                  <span>➔</span>
                 </button>
               </div>
             </div>
@@ -2728,22 +2780,21 @@ function renderHomeTab() {
           </div>
         </div>
 
-        <!-- ANA ÇİFT BUTONLU DOCK: EMOJİSİZ, ULTRA SADE VE ASİL -->
-        <div class="bg-[#140D0B]/85 backdrop-blur-2xl rounded-3xl border border-white/15 p-2 px-3 shadow-[0_12px_40px_rgba(0,0,0,0.85)] flex items-center justify-between">
+        <!-- ANA ÇİFT BUTONLU DOCK: EŞİT GENİŞLİKLİ VE SADE -->
+        <div class="bg-[#140D0B]/85 backdrop-blur-2xl rounded-3xl border border-white/15 p-2 shadow-[0_12px_40px_rgba(0,0,0,0.85)] flex items-center gap-2">
           
           <!-- Sol Buton: [Nasıl Hissediyorsun?] -->
-          <button onclick="toggleMoodModal()" class="py-2 px-3.5 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 text-white text-xs font-medium flex items-center space-x-2 transition shadow-xs">
-            <span class="w-2 h-2 rounded-full ${currentMood.dot || 'bg-emerald-400'}"></span>
-            <span>Nasıl Hissediyorsun?</span>
-            <span class="text-[10px] ${currentMood.color} font-semibold">(${currentMood.text})</span>
-            <span class="text-[9px] text-white/40">${state.isMoodModalOpen ? '✕' : '⌃'}</span>
+          <button onclick="toggleMoodModal()" class="flex-1 min-w-0 py-2.5 px-3 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 text-white text-xs font-medium flex items-center justify-center gap-2 transition shadow-xs">
+            <span class="w-2 h-2 rounded-full ${currentMood.dot || 'bg-emerald-400'} shrink-0"></span>
+            <span class="truncate">Nasıl Hissediyorsun?</span>
+            <span class="text-[11px] text-white/50 shrink-0">${state.isMoodModalOpen ? '✕' : '⌃'}</span>
           </button>
 
           <!-- Sağ Buton: [Besle & Takviye] -->
-          <button onclick="toggleNurtureModal()" class="py-2 px-4 rounded-2xl bg-gradient-to-r from-emerald-500/25 to-cyan-500/25 hover:from-emerald-500/35 hover:to-cyan-500/35 active:scale-95 border border-emerald-400/40 text-emerald-200 text-xs font-semibold flex items-center space-x-2 transition shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span>Besle & Takviye</span>
-            <span class="text-[9px] text-emerald-300/70">${state.isNurtureModalOpen ? '✕' : '⌃'}</span>
+          <button onclick="toggleNurtureModal()" class="flex-1 min-w-0 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-emerald-500/25 to-cyan-500/25 hover:from-emerald-500/35 hover:to-cyan-500/35 active:scale-95 border border-emerald-400/40 text-emerald-200 text-xs font-semibold flex items-center justify-center gap-2 transition shadow-[0_0_15px_rgba(16,185,129,0.2)]">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+            <span class="truncate">Besle & Takviye</span>
+            <span class="text-[11px] text-emerald-300/80 shrink-0">${state.isNurtureModalOpen ? '✕' : '⌃'}</span>
           </button>
         </div>
 
@@ -2752,65 +2803,148 @@ function renderHomeTab() {
   `;
 }
 
-function renderBondingTab() {
+function renderLetterModal() {
+  if (!state.isLetterModalOpen) return '';
+  const babyName = escapeHtml(state.baby.name || "Güneş");
   return `
-    <div class="w-full h-full pt-16 pb-20 px-5 space-y-4 text-white overflow-y-auto">
-      <div class="flex justify-between items-center pb-2 border-b border-white/10">
-        <div>
-          <h2 class="text-base font-serif font-semibold text-white/95">Bağ Kur & Eğitici Aktiviteler</h2>
-          <p class="text-[11px] text-white/60">Güneş ile 31. Hafta Oyunlaştırılmış Gelişim</p>
+    <div class="fixed inset-0 z-[170] bg-black/80 backdrop-blur-md flex items-center justify-center p-4" onclick="closeLetterModal()">
+      <div class="bg-[#140D0B] border border-white/15 rounded-3xl p-5 w-full max-w-sm shadow-[0_20px_60px_rgba(0,0,0,0.9)] space-y-3.5 text-white" onclick="event.stopPropagation()">
+        <div class="flex justify-between items-center pb-2 border-b border-white/10">
+          <div>
+            <h3 class="text-sm font-serif font-semibold text-white/95">${babyName}'e Zaman Kapsülü Mektubu</h3>
+            <p class="text-[11px] text-white/55">${state.baby.week}. Hafta Hatırası</p>
+          </div>
+          <button onclick="closeLetterModal()" class="min-h-[36px] text-white/60 hover:text-white text-xs px-2.5 py-1 rounded-full bg-white/5 active:scale-95 transition">Kapat ✕</button>
         </div>
-        <span class="text-[10px] bg-amber-400/15 text-amber-200 px-2.5 py-1 rounded-full border border-amber-400/30">
-          ${state.growth.points} Bağ Puanı
+
+        <div class="space-y-2.5 text-xs">
+          <div>
+            <label for="newLetterTitleInput" class="block text-[11px] text-white/70 mb-1">Mektup Başlığı</label>
+            <input
+              id="newLetterTitleInput"
+              type="text"
+              maxlength="50"
+              placeholder="Örn: ${babyName}'e ${state.baby.week}. Hafta Notu"
+              class="w-full bg-black/40 border border-white/20 rounded-xl px-3 py-2 text-xs text-white placeholder-white/35 focus:outline-none focus:border-amber-400"
+            >
+          </div>
+          <div>
+            <label for="newLetterBodyInput" class="block text-[11px] text-white/70 mb-1">Mesajınız</label>
+            <textarea
+              id="newLetterBodyInput"
+              rows="3"
+              maxlength="300"
+              placeholder="Canım bebeğim, bugün seninle..."
+              class="w-full bg-black/40 border border-white/20 rounded-xl px-3 py-2 text-xs text-white placeholder-white/35 focus:outline-none focus:border-amber-400 resize-none"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button onclick="closeLetterModal()" class="flex-1 min-h-[44px] py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs text-white/75 transition">Vazgeç</button>
+          <button onclick="saveNewLetter()" class="flex-1 min-h-[44px] py-2.5 bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/40 rounded-xl text-xs font-semibold text-amber-200 transition">Kapsüle Kaydet</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderBondingTab() {
+  const babyName = escapeHtml(state.baby.name || "Güneş");
+  const curWeek = state.baby.week || 31;
+  const daysLeft = state.baby.daysLeft ?? (state.user && state.user.daysRemaining) ?? 63;
+  const quizOptions = (state.dailyQuiz && Array.isArray(state.dailyQuiz.options)) ? state.dailyQuiz.options : [];
+  const optionLetters = ['A', 'B', 'C', 'D'];
+
+  return `
+    <div class="w-full h-full pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] pb-[max(5rem,calc(env(safe-area-inset-bottom)+2rem))] px-5 space-y-4 text-white overflow-y-auto">
+      <div class="flex justify-between items-center pb-2 border-b border-white/10 gap-2">
+        <div>
+          <h2 class="text-base font-serif font-semibold text-white/95">Bağ Kur & Duyusal Etkileşim</h2>
+          <p class="text-[11px] text-white/60">${babyName} ile ${curWeek}. Hafta Gelişim Yolculuğu</p>
+        </div>
+        <span class="text-[11px] bg-amber-400/15 text-amber-200 px-2.5 py-1 rounded-full border border-amber-400/30 whitespace-nowrap">
+          Günün Gelişim Keşfi
         </span>
       </div>
 
-      <!-- 1. GÜNÜN OYUNLAŞTIRILMIŞ BİYOLOJİK GELİŞİM SORUSU -->
+      <!-- 1. GÜNÜN BİYOLOJİK GELİŞİM KEŞFİ -->
       <div class="p-4 bg-white/5 rounded-2xl border border-white/10 space-y-2.5">
         <div class="flex justify-between items-center text-xs">
-          <span class="font-semibold text-amber-200">Günün Eğitici Gelişim Sorusu (31. Hafta)</span>
-          <span class="text-[10px] text-emerald-300">+15 Puan</span>
+          <span class="font-semibold text-amber-200">Günün Gelişim Sorusu (${curWeek}. Hafta)</span>
+          <span class="text-[11px] text-emerald-300">${state.dailyQuiz.answered ? 'Tamamlandı ✓' : 'Sakin Farkındalık'}</span>
         </div>
-        <p class="text-xs text-white/90">31. haftada bebeğin baş aşağı (sefalik) pozisyona geçişi biyolojik olarak neyi ifade eder?</p>
+        <p class="text-xs text-white/90 leading-relaxed">${escapeHtml(state.dailyQuiz.question)}</p>
         <div class="space-y-1.5 pt-1">
-          <button onclick="handleQuizAnswer(0)" class="w-full p-2.5 rounded-xl text-left text-xs transition ${state.dailyQuiz.answered && state.dailyQuiz.selected === 0 ? (state.dailyQuiz.isCorrect ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-200' : 'bg-rose-500/25 border border-rose-400 text-rose-200') : 'bg-black/25 hover:bg-white/10 border border-white/5 text-white/80'}">
-            A) Doğum kanalına hazırlık için en doğal ve sağlıklı fizyolojik duruştur.
-          </button>
-          <button onclick="handleQuizAnswer(1)" class="w-full p-2.5 rounded-xl text-left text-xs transition ${state.dailyQuiz.answered && state.dailyQuiz.selected === 1 ? 'bg-rose-500/25 border border-rose-400 text-rose-200' : 'bg-black/25 hover:bg-white/10 border border-white/5 text-white/80'}">
-            B) Annenin yürüyüş süresini kısıtlaması gerektiğinin işaretidir.
-          </button>
+          ${quizOptions.map((opt, idx) => {
+            const isSelected = state.dailyQuiz.answered && state.dailyQuiz.selected === idx;
+            const btnStyle = isSelected
+              ? (opt.correct ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-medium' : 'bg-amber-500/20 border border-amber-400/50 text-amber-200')
+              : 'bg-black/25 hover:bg-white/10 border border-white/10 text-white/85';
+            return `
+              <button onclick="handleQuizAnswer(${idx})" class="w-full min-h-[44px] p-2.5 rounded-xl text-left text-xs transition ${btnStyle}">
+                ${optionLetters[idx] || (idx + 1)}) ${escapeHtml(opt.text)}
+              </button>
+            `;
+          }).join('')}
         </div>
         ${state.dailyQuiz.answered ? `
-          <div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-[11px] text-emerald-200 leading-relaxed">
-            ✓ Harika! 31. haftada fetüslerin %85'i yerçekimi ve baş ağırlığı sayesinde baş aşağı döner. Bu doğal sefalik duruş pelvise mükemmel uyum sağlar.
+          <div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-[11px] text-emerald-200 leading-relaxed">
+            ✓ ${escapeHtml(state.dailyQuiz.explanation)}
           </div>
         ` : ''}
       </div>
 
-      <!-- 2. DUYUSAL BAĞ: SES VE REZONANS -->
+      <!-- 2. DUYUSAL BAĞ: SES VE DOKUNUŞ -->
       <div class="p-4 bg-white/5 rounded-2xl border border-white/10 space-y-2.5">
-        <div class="font-semibold text-white/90 text-xs">Duyusal Etkileşim & Fetal Ses Köprüsü</div>
-        <p class="text-[11px] text-white/60">31. haftada işitme kemikçikleri tamamen sertleşmiştir. Anne ve babanın sesini amniyotik sıvı içinde net duyar.</p>
+        <div class="font-semibold text-white/95 text-xs">Duyusal Etkileşim & Fetal Ses Köprüsü</div>
+        <p class="text-[11px] text-white/65 leading-relaxed">İşitme duyusu gelişen bebeğiniz, amniyotik sıvı içinde anne ve babanın sesini ayırt edebilir; sakin ses tonları huzurlu bir ritmi destekler.</p>
         <div class="grid grid-cols-2 gap-2 pt-1">
-          <button onclick="toggleAudio()" class="p-3 bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/30 text-purple-200 rounded-xl text-xs font-medium text-center transition flex items-center justify-center space-x-2">
-            <span class="w-2 h-2 rounded-full bg-purple-400"></span>
-            <span>Ninni Dinlet (8.3 Hz)</span>
+          <button onclick="toggleAudio()" class="min-h-[44px] px-3 py-2.5 rounded-xl text-xs font-medium text-center transition flex items-center justify-center gap-1.5 ${state.isPlayingAudio ? 'bg-emerald-500/20 border border-emerald-400 text-emerald-200' : 'bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/30 text-purple-200'}">
+            <span class="w-2 h-2 rounded-full shrink-0 ${state.isPlayingAudio ? 'bg-emerald-400 animate-pulse' : 'bg-purple-400'}"></span>
+            <span class="truncate">${state.isPlayingAudio ? 'Ninni Dinlet · Aktif' : 'Ninni Dinlet'}</span>
           </button>
-          <button onclick="triggerDirectKick()" class="p-3 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 rounded-xl text-xs font-medium text-center transition flex items-center justify-center space-x-2">
-            <span class="w-2 h-2 rounded-full bg-rose-400"></span>
-            <span>Karnı Sev & Tekme Say</span>
+          <button onclick="triggerBondingTouch()" class="min-h-[44px] px-3 py-2.5 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 rounded-xl text-xs font-medium text-center transition flex items-center justify-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-rose-400 shrink-0"></span>
+            <span class="truncate">Karnı Sev & Bağ Kur</span>
           </button>
         </div>
+        ${state.bondingTouchNote ? `
+          <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-400/25 text-[11px] text-rose-200">
+            ${escapeHtml(state.bondingTouchNote)}
+          </div>
+        ` : ''}
       </div>
 
-      <!-- 3. ZAMAN KAPSÜLÜ: GÜNEŞ'E MEKTUPLAR -->
+      <!-- 3. ZAMAN KAPSÜLÜ: BEBEĞE MEKTUPLAR -->
       <div class="p-4 bg-white/5 rounded-2xl border border-white/10 space-y-2.5">
         <div class="flex justify-between items-center text-xs">
-          <span class="font-semibold text-white/90">Güneş'e Mektuplar (Zaman Kapsülü)</span>
-          <span class="text-[10px] text-amber-200">31. Hafta Anısı</span>
+          <span class="font-semibold text-white/95">${babyName}'e Mektuplar (Zaman Kapsülü)</span>
+          <span class="text-[11px] text-amber-200">${curWeek}. Hafta Anısı</span>
         </div>
-        <p class="text-[11px] text-white/60">"Bugün 31. haftamız bitti kızım. Babanla seni kucağımıza alacağımız 63 günü sabırsızlıkla bekliyoruz..."</p>
-        <button onclick="triggerReaction('folic', 'Zaman kapsülü mektubunuz güvenle şifrelenip kaydedildi.'); triggerHaptic(20);" class="w-full py-2 bg-white/10 hover:bg-white/15 border border-white/10 rounded-xl text-xs text-white/80 transition flex items-center justify-center space-x-1.5">
+        <p class="text-[11px] text-white/65 leading-relaxed">"Bugün ${curWeek}. haftamızdayız canım bebeğim. Babanla seni kucağımıza alacağımız ${daysLeft} günü sevgiyle bekliyoruz."</p>
+
+        ${state.letterToastNote ? `
+          <div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-[11px] text-emerald-200">
+            ✓ ${escapeHtml(state.letterToastNote)}
+          </div>
+        ` : ''}
+
+        ${(state.timeCapsules && state.timeCapsules.length > 0) ? `
+          <div class="space-y-1.5 pt-0.5">
+            ${state.timeCapsules.map(c => `
+              <div class="p-2.5 bg-black/25 rounded-xl border border-white/10 space-y-1">
+                <div class="flex justify-between items-center gap-2 text-xs">
+                  <span class="font-medium text-white/90 truncate">${escapeHtml(c.title)}</span>
+                  <span class="text-[10px] text-amber-200/80 bg-white/5 px-2 py-0.5 rounded-full shrink-0">${escapeHtml(c.unlockEvent || 'Doğum Günü')}</span>
+                </div>
+                <p class="text-[11px] text-white/60 italic line-clamp-2">"${escapeHtml(c.preview)}"</p>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        <button onclick="openNewLetterModal()" class="w-full min-h-[44px] py-2.5 bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl text-xs font-medium text-white/90 transition flex items-center justify-center space-x-1.5">
           <span>+ Yeni Mektup Ekle</span>
         </button>
       </div>
@@ -2820,32 +2954,29 @@ function renderBondingTab() {
 
 function renderHealthTab() {
   return `
-    <div class="w-full h-full pt-16 pb-20 px-5 space-y-4 text-white overflow-y-auto">
-      <div class="flex justify-between items-center pb-2 border-b border-white/10">
-        <div>
+    <div class="w-full h-full pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+2.5rem))] px-5 space-y-4 text-white overflow-y-auto">
+      <div class="flex justify-between items-center pb-2 border-b border-white/10 gap-2">
+        <div class="min-w-0">
           <h2 class="text-base font-serif font-semibold text-white/95">Şifa & Sağlık Takibi</h2>
-          <p class="text-[11px] text-white/60">Buse · ${state.baby.week}. Hafta (${getLifecycleDataForWeek(state.baby.week).trimester}) Biyometri & Klinik Güvenlik</p>
+          <p class="text-[11px] text-white/60 truncate">Buse · ${state.baby.week}. Hafta (${getLifecycleDataForWeek(state.baby.week).trimester}) · <span class="text-emerald-300 font-medium">Dengede</span></p>
         </div>
-        <button onclick="toggleClinicalReportModal()" class="px-3 py-1.5 bg-gradient-to-r from-amber-500/20 to-amber-600/30 hover:from-amber-500/35 hover:to-amber-600/45 border border-amber-400/40 text-amber-200 text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm" title="Muayene Öncesi Standart Hekim Özeti">
+        <button onclick="toggleClinicalReportModal()" class="px-3 py-2 bg-gradient-to-r from-amber-500/20 to-amber-600/30 hover:from-amber-500/35 hover:to-amber-600/45 border border-amber-400/40 text-amber-200 text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-xs whitespace-nowrap min-h-[40px] shrink-0" title="Muayene Öncesi Standart Hekim Özeti">
           <span>📄</span>
-          <span>Klinik Özet PDF</span>
+          <span>Klinik Özet</span>
         </button>
-        <span class="text-xs bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 px-2.5 py-1 rounded-full font-medium">
-          Dengede
-        </span>
       </div>
 
-      <!-- Şifa & Sağlık Sekmeleri (Calm Tech Ferah Pill Tabs) -->
-      <div class="flex items-center space-x-1.5 overflow-x-auto no-scrollbar py-1 text-xs">
+      <!-- Şifa & Sağlık Sekmeleri (Calm Tech Tam Genişlik 5'li Çubuk) -->
+      <div class="grid grid-cols-5 gap-1 py-1 text-xs">
         ${[
-          { id: 'biometrics', lbl: '💓 Biyometri' },
-          { id: 'hormone', lbl: '🌿 Hormon' },
-          { id: 'lab', lbl: '🧪 Tahlil & Rx' },
-          { id: 'exercise', lbl: '🧘 Pelvik' },
-          { id: 'ultrasound', lbl: '👶 Ultrason' }
+          { id: 'biometrics', lbl: 'Biyometri' },
+          { id: 'hormone', lbl: 'Hormon' },
+          { id: 'lab', lbl: 'Tahlil & Rx' },
+          { id: 'exercise', lbl: 'Pelvik' },
+          { id: 'ultrasound', lbl: 'Ultrason' }
         ].map(sh => `
           <button onclick="setHealthSubtab('${sh.id}')"
-            class="px-3.5 py-2 rounded-2xl whitespace-nowrap transition-all font-medium ${state.healthData.activeHealthSubtab === sh.id ? 'bg-amber-400/20 text-amber-200 border border-amber-400/40 font-semibold shadow-xs' : 'bg-white/[0.04] text-white/50 hover:text-white/80'}">
+            class="min-h-[40px] px-1 py-2 rounded-xl text-[11px] font-medium text-center truncate transition-all ${state.healthData.activeHealthSubtab === sh.id ? 'bg-amber-400/20 text-amber-200 border border-amber-400/40 font-semibold shadow-xs' : 'bg-white/[0.04] text-white/60 hover:text-white/90 border border-transparent'}">
             ${sh.lbl}
           </button>
         `).join('')}
@@ -2924,23 +3055,17 @@ function getHealthSubtabContent() {
                 <div class="text-xs font-bold text-white mt-1">${w.sleepHours}</div>
               </div>
               <div class="p-2.5 bg-black/35 rounded-2xl border border-white/5">
-                <div class="text-[9px] text-white/45">SpO2 / Adım</div>
-                <div class="text-xs font-bold text-cyan-300 mt-1">%${w.spo2} · ${(w.steps/1000).toFixed(1)}k</div>
+                <div class="text-[9px] text-white/45">SpO2</div>
+                <div class="text-xs font-bold text-cyan-300 mt-1 whitespace-nowrap">%${w.spo2} · ${(w.steps/1000).toFixed(1)}k</div>
               </div>
             </div>
             <div class="p-2.5 bg-emerald-500/10 border border-emerald-400/20 rounded-2xl flex items-center justify-between text-[10px]">
-              <span class="text-emerald-200">🧠 <b>AI Seed Core:</b> Kardiyovasküler dengesiz veri sınıflandırıcısı (Baz: ${state.user.baselineBP}) otonom stresi normal aralıkta doğruladı.</span>
+              <span class="text-emerald-200">🧠 <b>AI Seed Core:</b> Kalp ritmi ve otonom denge kişisel ${escapeHtml(state.user.baselineBP)} bazal koridorunuzla uyumlu seyrediyor.</span>
               <button onclick="simulateSmartwatchSync()" class="ml-2 px-2 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 rounded-lg shrink-0 font-semibold">Yenile</button>
             </div>
           ` : `
-            <div class="p-3 bg-amber-500/15 border border-amber-400/30 rounded-2xl space-y-2 text-xs">
-              <div class="font-bold text-amber-200">🎁 ToHUM Sponsorlu Akıllı Saat Hediye Havuzu (İleri Büyüme Fazı)</div>
-              <p class="text-[11px] text-white/80 leading-relaxed">
-                Hedef abone eşiğine ulaşıldığında ve marka sponsorluklarıyla, akıllı saat verisi gelmeyen annelerimiz arasında yapılacak giyilebilir biyo-sensör çekilişi için ön bekleme listesine katılın!
-              </p>
-              <button onclick="joinSmartwatchRaffle()" class="w-full py-2 rounded-xl font-bold text-[11px] transition ${w.raffleJoined ? 'bg-emerald-500/25 border border-emerald-400/40 text-emerald-200' : 'bg-amber-500/30 hover:bg-amber-500/40 border border-amber-400/50 text-amber-100'}">
-                ${w.raffleJoined ? '✓ Sponsorlu Saat Havuzu Ön Listesine Kaydoldunuz (#1042)' : '✨ Ücretsiz Ön Listeye Katıl (Saati Olmayan Üyelere Özel)'}
-              </button>
+            <div class="p-3 bg-white/5 border border-white/10 rounded-2xl text-[11px] text-white/70 leading-relaxed">
+              ⌚ <b>Manuel Ölçüm Modu:</b> Akıllı saatiniz bağlı olmasa da tansiyon ve kilo ölçümlerinizi manuel ekleyerek kişisel koridorunuzu güvenle takip edebilirsiniz.
             </div>
           `}
         </div>
@@ -2948,17 +3073,44 @@ function getHealthSubtabContent() {
           <div class="flex justify-between items-center">
             <div>
               <span class="text-xs font-semibold text-white/95">Güncel Tansiyon Takibi</span>
-              <p class="text-[10px] text-white/50">Kişisel Baz: ${state.user.baselineBP} mmHg (Hipotansif)</p>
+              <p class="text-[10px] text-white/50">Kişisel Baz: ${escapeHtml(state.user.baselineBP)} mmHg (Hipotansif)</p>
             </div>
-            <button onclick="addNewBloodPressureLog()" class="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 text-xs font-medium rounded-xl transition">
-              + Ölçüm Ekle
+            <button onclick="toggleBpForm()" class="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 text-xs font-medium rounded-xl transition">
+              ${state.healthData.isBpFormOpen ? 'Kapat ✕' : '+ Ölçüm Ekle'}
             </button>
           </div>
+
+          ${state.healthData.isBpFormOpen ? `
+            <div class="p-3 bg-black/40 rounded-2xl border border-amber-400/30 space-y-2.5 animate-in fade-in duration-150">
+              <div class="text-[11px] font-semibold text-amber-200">Yeni Tansiyon Ölçümü</div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] text-white/60 mb-0.5">Sistolik (Büyük)</label>
+                  <input type="number" id="inlineSystolicInput" inputmode="numeric" min="60" max="240" placeholder="Örn: 92"
+                    class="w-full bg-white/5 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-hidden focus:border-amber-400" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-white/60 mb-0.5">Diyastolik (Küçük)</label>
+                  <input type="number" id="inlineDiastolicInput" inputmode="numeric" min="30" max="150" placeholder="Örn: 62"
+                    class="w-full bg-white/5 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-hidden focus:border-amber-400" />
+                </div>
+              </div>
+              ${state.healthData.healthFormError ? `
+                <div class="text-[10px] text-rose-300 bg-rose-500/10 border border-rose-400/20 p-2 rounded-lg">
+                  ${escapeHtml(state.healthData.healthFormError)}
+                </div>
+              ` : ''}
+              <div class="flex space-x-2 pt-0.5">
+                <button onclick="toggleBpForm()" class="flex-1 py-1.5 bg-white/5 text-white/70 text-xs rounded-xl">Vazgeç</button>
+                <button onclick="saveInlineBloodPressure()" class="flex-1 py-1.5 bg-amber-400 text-black font-semibold text-xs rounded-xl shadow-xs">Kaydet</button>
+              </div>
+            </div>
+          ` : ''}
 
           <div class="p-3.5 bg-white/5 rounded-2xl flex items-center justify-between border border-white/5">
             <div>
               <div class="text-lg font-bold text-white">${state.healthData.bloodPressureHistory[0].systolic}/${state.healthData.bloodPressureHistory[0].diastolic} <span class="text-xs font-normal text-white/60">mmHg</span></div>
-              <div class="text-[10px] text-emerald-300 mt-0.5">✓ Son Ölçüm: ${state.healthData.bloodPressureHistory[0].date}</div>
+              <div class="text-[10px] text-emerald-300 mt-0.5">✓ Son Ölçüm: ${escapeHtml(state.healthData.bloodPressureHistory[0].date)}</div>
             </div>
             <span class="text-[10px] px-2.5 py-1 rounded-full font-semibold border
               ${state.healthData.bloodPressureHistory[0].systolic >= 130
@@ -2966,7 +3118,7 @@ function getHealthSubtabContent() {
                 : state.healthData.bloodPressureHistory[0].systolic >= 115
                 ? 'bg-amber-500/25 border-amber-400/40 text-amber-300'
                 : 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300'}">
-              ${state.healthData.bloodPressureHistory[0].systolic >= 130 ? '⚠ Yüksek' : state.healthData.bloodPressureHistory[0].systolic >= 115 ? '⚑ İzle' : '✓ Güvenli'}
+              ${state.healthData.bloodPressureHistory[0].systolic >= 130 ? '⚠ Hekime Danış' : state.healthData.bloodPressureHistory[0].systolic >= 115 ? '⚑ Dinlen & İzle' : '✓ Güvenli Bazal'}
             </span>
           </div>
 
@@ -3019,16 +3171,16 @@ function getHealthSubtabContent() {
               <div class="pt-2 border-t border-white/10 space-y-2 text-[11px] animate-in fade-in duration-150">
                 <div class="grid grid-cols-3 gap-1.5 text-center">
                   <div class="p-2 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">
-                    <div class="font-bold text-xs">85-115</div>
-                    <div class="text-[9px] opacity-75">Güvenli / Normal</div>
+                    <div class="font-bold text-xs">85–114</div>
+                    <div class="text-[9px] opacity-80">Güvenli Bazal</div>
                   </div>
                   <div class="p-2 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-200">
-                    <div class="font-bold text-xs">120-130</div>
-                    <div class="text-[9px] opacity-75">Takip / Dinlen</div>
+                    <div class="font-bold text-xs">115–129</div>
+                    <div class="text-[9px] opacity-80">Dinlen & İzle</div>
                   </div>
                   <div class="p-2 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200">
-                    <div class="font-bold text-xs">135+</div>
-                    <div class="text-[9px] opacity-75">Doktora Başvurun</div>
+                    <div class="font-bold text-xs">130+</div>
+                    <div class="text-[9px] opacity-80">Hekime Danış</div>
                   </div>
                 </div>
 
@@ -3053,8 +3205,8 @@ function getHealthSubtabContent() {
                 ${state.healthData.bloodPressureHistory.slice(1).map(bp => `
                   <div class="flex justify-between items-center text-xs p-2.5 rounded-xl bg-white/5 border border-white/5 text-white/80">
                     <div>
-                      <div class="text-[11px] text-white/90">${bp.date}</div>
-                      <div class="text-[9px] text-white/40">${bp.note}</div>
+                      <div class="text-[11px] text-white/90">${escapeHtml(bp.date)}</div>
+                      <div class="text-[9px] text-white/40">${escapeHtml(bp.note)}</div>
                     </div>
                     <span class="font-bold text-white/95">${bp.systolic}/${bp.diastolic} mmHg</span>
                   </div>
@@ -3068,12 +3220,32 @@ function getHealthSubtabContent() {
           <div class="flex justify-between items-center">
             <div>
               <span class="text-xs font-semibold text-white/95">Haftalık İlerleme Eğrisi</span>
-              <p class="text-[10px] text-white/50">0. Hafta (58 kg / 68 cm) ➔ 31. Hafta (65 kg / 98 cm)</p>
+              <p class="text-[10px] text-white/50">0. Hafta (${state.user.startWeight} kg / ${state.user.startWaist} cm) ➔ ${state.baby.week}. Hafta (${state.user.currentWeight} kg / ${state.user.currentWaist || state.user.waistCircumference || 98} cm)</p>
             </div>
-            <button onclick="editCurrentWeight()" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 border border-white/15 text-amber-200 text-xs font-medium rounded-xl">
-              Düzenle
+            <button onclick="toggleWeightForm()" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 border border-white/15 text-amber-200 text-xs font-medium rounded-xl">
+              ${state.healthData.isWeightFormOpen ? 'Kapat ✕' : 'Düzenle'}
             </button>
           </div>
+
+          ${state.healthData.isWeightFormOpen ? `
+            <div class="p-3 bg-black/40 rounded-2xl border border-amber-400/30 space-y-2.5 animate-in fade-in duration-150">
+              <div class="text-[11px] font-semibold text-amber-200">Güncel Kilo Güncellemesi</div>
+              <div>
+                <label class="block text-[10px] text-white/60 mb-0.5">Bugünkü Kilonuz (kg)</label>
+                <input type="number" id="inlineWeightInput" step="0.1" min="40" max="150" value="${state.user.currentWeight}"
+                  class="w-full bg-white/5 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-hidden focus:border-amber-400" />
+              </div>
+              ${state.healthData.healthFormError ? `
+                <div class="text-[10px] text-rose-300 bg-rose-500/10 border border-rose-400/20 p-2 rounded-lg">
+                  ${escapeHtml(state.healthData.healthFormError)}
+                </div>
+              ` : ''}
+              <div class="flex space-x-2 pt-0.5">
+                <button onclick="toggleWeightForm()" class="flex-1 py-1.5 bg-white/5 text-white/70 text-xs rounded-xl">Vazgeç</button>
+                <button onclick="saveInlineWeight()" class="flex-1 py-1.5 bg-amber-400 text-black font-semibold text-xs rounded-xl shadow-xs">Kaydet</button>
+              </div>
+            </div>
+          ` : ''}
 
           <div class="grid grid-cols-2 gap-2 text-xs">
             <div class="p-3 bg-white/5 rounded-2xl border border-white/5">
@@ -3126,7 +3298,7 @@ function getHealthSubtabContent() {
               <span>20.H</span>
               <span>26.H</span>
               <span>28.H</span>
-              <span class="text-emerald-300 font-bold">31.H (65kg / 98cm)</span>
+              <span class="text-emerald-300 font-bold">${state.baby.week}.H (${state.user.currentWeight}kg)</span>
             </div>
           </div>
         </div>
@@ -3135,34 +3307,15 @@ function getHealthSubtabContent() {
   } else if (state.healthData.activeHealthSubtab === "hormone") {
     return `
       <div class="space-y-4 animate-in fade-in duration-150 text-xs">
-        <div class="p-4 bg-gradient-to-r from-rose-950/40 via-red-950/20 to-amber-950/40 rounded-3xl border border-rose-400/40 space-y-3 shadow-lg">
-          <div class="flex justify-between items-start">
-            <div>
-              <div class="font-bold text-white text-sm">Sancı veya Şiddetli Ağrı Durumu</div>
-              <div class="text-[10px] text-rose-200 mt-0.5">Tek dokunuşla Oğuz'un telefonuna acil destek bildirimi gönderin</div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <button onclick="sendPartnerPainAlert('Orta Seviye Sancı (Dinlenme & Masaj İhtiyacı)')" class="p-2.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 rounded-2xl text-left transition text-amber-200 font-semibold shadow-xs">
-              <div class="text-xs font-bold">Destek & Masaj İste</div>
-              <div class="text-[9px] opacity-75 font-normal">Oğuz'a dinlenme notu</div>
-            </button>
-            <button onclick="sendPartnerPainAlert('Şiddetli Sancı Dalgası / Erken Doğum Kontrolü')" class="p-2.5 bg-rose-600/30 hover:bg-rose-600/50 border border-rose-400/60 rounded-2xl text-left transition text-rose-200 font-bold shadow-xs">
-              <div class="text-xs font-bold">Acil Sancı Bildir</div>
-              <div class="text-[9px] opacity-80 font-normal">Yüksek öncelikli çağrı</div>
-            </button>
-          </div>
-        </div>
-
+        
         <div class="p-4 bg-white/5 rounded-3xl border border-white/10 space-y-3.5 shadow-md">
           <div class="flex justify-between items-start">
             <div>
               <span class="text-xs font-semibold text-white/95">Hormon Evreniz</span>
-              <div class="text-base font-bold text-amber-200 mt-0.5">3. Trimester Hazırlık & Yuva Kurma</div>
+              <div class="text-base font-bold text-amber-200 mt-0.5">${escapeHtml(getLifecycleDataForWeek(state.baby.week).trimester)} Hazırlık & Yuva Kurma</div>
             </div>
             <span class="text-[10px] bg-rose-500/20 text-rose-200 px-2.5 py-1 rounded-full border border-rose-400/30 font-medium">
-              31. Hafta
+              ${state.baby.week}. Hafta
             </span>
           </div>
 
@@ -3192,7 +3345,7 @@ function getHealthSubtabContent() {
             <div class="flex justify-between text-[9px] text-white/40 pt-1">
               <span>1. Trimester</span>
               <span>2. Trimester</span>
-              <span class="text-amber-200 font-bold">31.H (Şu An)</span>
+              <span class="text-amber-200 font-bold">${state.baby.week}.H (Şu An)</span>
               <span>Doğum</span>
             </div>
           </div>
@@ -3212,106 +3365,42 @@ function getHealthSubtabContent() {
                   <span>Rahim Koruma Fonksiyonu</span>
                 </div>
                 <p class="text-[10px] text-white/70 leading-relaxed">
-                  Sindirim sistemini bilinçli olarak yavaşlatır; besinlerin Güneş'e daha zengin geçmesini sağlar. Mide yanması veya hafif şişkinlik hissetmeniz bu hormonun doğal bir sonucudur.
+                  Sindirim sistemini sakinleştirir; besinlerin bebeğinize dengeli aktarılmasını destekler.
                 </p>
               </div>
 
               <div class="p-3 bg-white/5 rounded-2xl border border-white/5 space-y-1.5">
                 <div class="flex justify-between text-[11px] font-bold text-amber-300">
                   <span>Relaksin Etkisi</span>
-                  <span>Doğum Kanalı Genişlemesi</span>
+                  <span>Doğum Kanalı Esnekliği</span>
                 </div>
                 <p class="text-[10px] text-white/70 leading-relaxed">
-                  Leğen kemiği eklemlerini gevşetir. Yürürken kalça hassasiyeti, vücudunuzun Güneş'in doğum inişine alan açmasından kaynaklanır.
+                  Leğen kemiği eklemlerini gevşeterek bebeğin inişine doğal alan açar.
                 </p>
               </div>
             </div>
           ` : ''}
         </div>
 
-        <!-- 🛑 HAFTALIK GÜVENLİK KALKANI (NELERDEN KAÇINMALISIN?) & OĞUZ'UN GÖREVİ -->
-        <div class="space-y-3">
-          
-          <!-- Nelerden Kaçınmalısın Kalkanı -->
-          <div class="p-4 bg-gradient-to-br from-rose-950/30 via-white/5 to-white/5 rounded-3xl border border-rose-400/30 space-y-2.5 shadow-md">
-            <div class="flex justify-between items-center">
-              <div class="flex items-center space-x-2">
-                <span class="text-rose-400 font-bold text-xs">🛑</span>
-                <span class="text-xs font-bold text-white tracking-tight">${state.baby.week}. Hafta Güvenlik Kalkanı</span>
-              </div>
-              <span class="text-[9px] bg-rose-500/20 text-rose-200 border border-rose-400/30 px-2 py-0.5 rounded-full font-semibold">
-                Sakınılması Gerekenler
-              </span>
-            </div>
-
-            <div class="space-y-1.5 pl-1">
-              ${(getLifecycleDataForWeek(state.baby.week).donts || []).map(d => `
-                <div class="flex items-start space-x-2 text-[10px] text-white/80 leading-relaxed">
-                  <span class="text-rose-400 font-bold shrink-0">✕</span>
-                  <span>${d}</span>
-                </div>
-              `).join('')}
-            </div>
+        <!-- Fizyolojik Dinlenme & Klinik Güvenlik Notu -->
+        <div class="p-4 bg-white/5 rounded-3xl border border-white/10 space-y-3 shadow-md">
+          <div class="flex items-center space-x-2">
+            <span class="text-emerald-300 text-sm">🌿</span>
+            <div class="font-semibold text-white/95 text-xs">Fizyolojik Dinlenme & Klinik Güvenlik Notu</div>
           </div>
-
-          <!-- Oğuz'un Haftalık Görevi -->
-          <div class="p-4 bg-gradient-to-br from-amber-950/30 via-white/5 to-white/5 rounded-3xl border border-amber-400/30 space-y-2 shadow-md">
-            <div class="flex justify-between items-center">
-              <div class="flex items-center space-x-2">
-                <span class="text-amber-300 font-bold text-xs">🧔</span>
-                <span class="text-xs font-bold text-white tracking-tight">Oğuz'un Bu Haftaki Görevi</span>
-              </div>
-              <span class="text-[9px] bg-amber-500/20 text-amber-200 border border-amber-400/30 px-2 py-0.5 rounded-full font-semibold">
-                Partner Desteği
-              </span>
+          <p class="text-[11px] text-white/70 leading-relaxed">
+            Hormonal değişim döneminde sol yan yatarak dinlenmek, rahim kan akışını optimize eder ve bel eklemlerindeki relaksin baskısını hafifletir.
+          </p>
+          <div class="pt-2 border-t border-white/5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+            <button onclick="navigateTab('birth')" class="px-3 py-2 bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-200 text-xs font-semibold rounded-xl text-center transition">
+              Düzenli kasılma hissederseniz 5-1-1 Dalga Sayacı & Doğum sekmesine geçin ➔
+            </button>
+            <div class="text-[10px] text-white/50 text-right">
+              Manisa Şehir Hastanesi Doğumhane: <span class="font-mono text-white/80">0236 229 26 00</span>
             </div>
-
-            <p class="text-[10px] text-white/85 leading-relaxed pl-1 border-l-2 border-amber-400/40">
-              ${getLifecycleDataForWeek(state.baby.week).partnerMission || "Buse'ye destek ol."}
-            </p>
-          </div>
-
-        </div>
-
-        <div class="space-y-2.5">
-          <div class="text-xs font-semibold text-white/60 uppercase tracking-wider px-1">Beden Dili ve Günlük Sinyaller</div>
-
-          <div class="p-4 bg-white/5 hover:bg-white/10 rounded-3xl border border-white/10 space-y-2 cursor-pointer transition" onclick="logSymptomAction()">
-            <div class="flex justify-between items-center">
-              <div class="flex items-center space-x-3">
-                <div class="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 font-bold text-xs">
-                  S
-                </div>
-                <div>
-                  <div class="font-bold text-white text-sm">Fiziksel Sinyaller & Ağrı</div>
-                  <div class="text-[10px] text-white/50">${state.healthData.selectedSymptoms.join(' · ')}</div>
-                </div>
-              </div>
-              <span class="text-white/40 text-sm">➔</span>
-            </div>
-            <p class="text-[10px] text-white/60 pt-1 border-t border-white/5 leading-relaxed">
-              Relaksin etkisiyle bel ve kalça eklemlerinde gevşeme normaldir; dinlenik yürüyüş ve ılık duş rahatlatır.
-            </p>
-          </div>
-
-          <div class="p-4 bg-white/5 hover:bg-white/10 rounded-3xl border border-white/10 space-y-2 cursor-pointer transition" onclick="logMoodAction()">
-            <div class="flex justify-between items-center">
-              <div class="flex items-center space-x-3">
-                <div class="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-300 font-bold text-xs">
-                  M
-                </div>
-                <div>
-                  <div class="font-bold text-white text-sm">Duygular & Ruh Hali</div>
-                  <div class="text-[10px] text-amber-200">${state.healthData.selectedMood}</div>
-                </div>
-              </div>
-              <span class="text-white/40 text-sm">➔</span>
-            </div>
-            <p class="text-[10px] text-white/60 pt-1 border-t border-white/5 leading-relaxed">
-              Oksitosin yükselişiyle odayı düzenleme ve beşiği hazırlama isteği yoğunlaşır.
-            </p>
           </div>
         </div>
+
       </div>
     `;
   } else if (state.healthData.activeHealthSubtab === "lab") {
@@ -3332,8 +3421,8 @@ function getHealthSubtabContent() {
               <span class="font-bold text-white text-sm">Tahlil Raporu Yükle</span>
               <p class="text-[10px] text-white/60">PDF veya Fotoğraftan Otomatik İçe Aktar</p>
             </div>
-            <button onclick="simulatePdfUpload()" class="px-3 py-1.5 bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 font-semibold rounded-xl transition text-xs">
-              PDF / Fotoğraf Yükle
+            <button onclick="togglePrescriptionModal()" class="px-3 py-1.5 bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 font-semibold rounded-xl transition text-xs">
+              Reçete / Rapor Tara
             </button>
           </div>
         </div>
@@ -3355,44 +3444,49 @@ function getHealthSubtabContent() {
           ${filteredLabs.map(item => `
             <div class="p-3.5 bg-white/5 rounded-2xl border ${item.category === 'attention' ? 'border-amber-400/50 bg-amber-500/10' : 'border-white/10'} space-y-2">
               <div class="flex justify-between items-center">
-                <span class="font-bold text-white text-xs">${item.name}</span>
+                <span class="font-bold text-white text-xs">${escapeHtml(item.name)}</span>
                 <span class="px-2 py-0.5 ${item.category === 'attention' ? 'bg-amber-500/25 text-amber-200 border-amber-400/40' : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'} border rounded-full text-[9px] font-medium">
-                  ${item.status}
+                  ${escapeHtml(item.status)}
                 </span>
               </div>
 
               <div class="flex items-baseline space-x-1">
-                <span class="text-sm font-bold ${item.category === 'attention' ? 'text-amber-300' : 'text-white'}">${item.value}</span>
-                <span class="text-[10px] text-white/50">${item.unit} (Ref: ${item.min} - ${item.max})</span>
+                <span class="text-sm font-bold ${item.category === 'attention' ? 'text-amber-300' : 'text-white'}">${escapeHtml(item.value)}</span>
+                <span class="text-[10px] text-white/50">${escapeHtml(item.unit)} (Ref: ${escapeHtml(item.min)} - ${escapeHtml(item.max)})</span>
               </div>
 
               ${item.trend ? `
                 <div class="p-2 bg-black/30 rounded-xl border border-white/5 space-y-1">
                   <div class="flex justify-between text-[9px] text-white/60">
                     <span class="font-medium">Trimester Trendi:</span>
-                    <span class="text-amber-200/90 font-mono">${item.trend.map(t => `${t.week}: ${t.val}`).join(' ➔ ')}</span>
+                    <span class="text-amber-200/90 font-mono">${item.trend.map(t => `${escapeHtml(t.week)}: ${escapeHtml(t.val)}`).join(' ➔ ')}</span>
                   </div>
-                  <div class="text-[9px] text-white/50 italic">${item.trendDesc}</div>
+                  <div class="text-[9px] text-white/50 italic">${escapeHtml(item.trendDesc)}</div>
                 </div>
               ` : ''}
 
               <div class="flex justify-between items-center pt-1 border-t border-white/5 text-[9px]">
-                <span class="${item.category === 'attention' ? 'text-amber-200' : 'text-white/60'} italic">${item.note}</span>
-                <span class="text-white/40">${item.source}</span>
+                <span class="${item.category === 'attention' ? 'text-amber-200' : 'text-white/60'} italic">${escapeHtml(item.note)}</span>
+                <span class="text-white/40">${escapeHtml(item.source)}</span>
               </div>
             </div>
           `).join('')}
         </div>
 
         <div class="pt-3 border-t border-white/10 space-y-3">
-          <div class="flex justify-between items-center px-1">
+          <div class="flex justify-between items-center px-1 gap-2">
             <div>
               <span class="font-bold text-white text-sm">Doktor Reçetesi & İlaç Tanımları</span>
-              <p class="text-[10px] text-white/50">Dr. Ayşe Yılmaz · 31. Hafta Reçetesi</p>
+              <p class="text-[10px] text-white/50">Dr. Ayşe Yılmaz · ${state.baby.week}. Hafta Reçetesi</p>
             </div>
-            <button onclick="addNewPrescription()" class="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 font-semibold rounded-xl transition text-xs shadow-xs">
-              + İlaç / Reçete Ekle
-            </button>
+            <div class="flex items-center space-x-1.5 shrink-0">
+              <button onclick="togglePrescriptionModal()" class="px-2.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 font-semibold rounded-xl transition text-xs shadow-xs">
+                + Reçete Entegre Et
+              </button>
+              <button onclick="toggleCustomSupplementModal()" class="px-2.5 py-1.5 bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/30 text-teal-200 font-semibold rounded-xl transition text-xs shadow-xs">
+                + Özel Takviye
+              </button>
+            </div>
           </div>
 
           <p class="text-[10px] text-white/60 bg-white/5 p-2.5 rounded-xl border border-white/5 leading-relaxed italic">
@@ -3405,10 +3499,10 @@ function getHealthSubtabContent() {
                 <div class="flex items-center justify-between">
                   <div class="space-y-0.5">
                     <div class="flex items-center space-x-1.5">
-                      <span class="font-bold ${p.takenToday ? 'text-emerald-200' : 'text-white'} text-xs">${p.name}</span>
-                      <span class="text-[9px] px-1.5 py-0.2 rounded-full bg-white/10 text-white/70 font-medium">${p.badge}</span>
+                      <span class="font-bold ${p.takenToday ? 'text-emerald-200' : 'text-white'} text-xs">${escapeHtml(p.name)}</span>
+                      <span class="text-[9px] px-1.5 py-0.2 rounded-full bg-white/10 text-white/70 font-medium">${escapeHtml(p.badge)}</span>
                     </div>
-                    <div class="text-[10px] text-amber-200/90">${p.dose} · <span class="text-white/40">${p.doctor}</span></div>
+                    <div class="text-[10px] text-amber-200/90">${escapeHtml(p.dose)} · <span class="text-white/40">${escapeHtml(p.doctor)}</span></div>
                   </div>
 
                   <span class="text-[10px] px-2 py-1 rounded-lg ${p.takenToday ? 'bg-emerald-500/20 text-emerald-300 font-medium' : 'bg-white/10 text-white/50'}">
@@ -3417,7 +3511,7 @@ function getHealthSubtabContent() {
                 </div>
 
                 <div class="p-2 bg-black/40 rounded-xl border border-white/5 text-[10px] text-amber-200/85 leading-relaxed">
-                  <span class="font-semibold text-white/80">Kullanım Notu:</span> ${p.bioTip}
+                  <span class="font-semibold text-white/80">Kullanım Notu:</span> ${escapeHtml(p.bioTip)}
                 </div>
               </div>
             `).join('')}
@@ -3447,7 +3541,7 @@ function getHealthSubtabContent() {
           <div class="space-y-1.5">
             <div class="flex justify-between text-[11px] font-medium">
               <span class="text-white/90">${completedCount} / ${totalCount} Hareket Tamamlandı</span>
-              <span class="text-emerald-300 font-bold">%${progressPercent} Açıklık</span>
+              <span class="text-emerald-300 font-bold">%${progressPercent} Tamamlandı</span>
             </div>
             <div class="w-full bg-white/10 h-2 rounded-full overflow-hidden">
               <div class="bg-gradient-to-r from-amber-400 to-emerald-400 h-full rounded-full transition-all duration-500" style="width: ${progressPercent}%"></div>
@@ -3528,10 +3622,25 @@ function getHealthSubtabContent() {
               <div class="font-semibold text-white/95">Doppler Kalp Sesleri</div>
               <div class="text-[10px] text-white/50">Klinik kontrollerde kaydedilen ses dalgaları</div>
             </div>
-            <button onclick="addUltrasoundAudio()" class="px-2.5 py-1 bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-medium rounded-xl hover:bg-amber-500/30 transition">
-              + Ses Ekle
+            <button onclick="toggleAudioForm()" class="px-2.5 py-1 bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-medium rounded-xl hover:bg-amber-500/30 transition">
+              ${state.healthData.isAudioFormOpen ? 'Kapat ✕' : '+ Ses Ekle'}
             </button>
           </div>
+
+          ${state.healthData.isAudioFormOpen ? `
+            <div class="p-3 bg-black/40 rounded-2xl border border-amber-400/30 space-y-2 animate-in fade-in duration-150">
+              <div class="text-[11px] font-semibold text-amber-200">Yeni Doppler Kalp Sesi Kaydı</div>
+              <div>
+                <label class="block text-[10px] text-white/60 mb-0.5">Kayıt Başlığı</label>
+                <input type="text" id="inlineAudioTitleInput" maxlength="50" placeholder="Örn: 32. Hafta Doppler Kalp Sesi"
+                  class="w-full bg-white/5 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-hidden focus:border-amber-400" />
+              </div>
+              <div class="flex space-x-2 pt-0.5">
+                <button onclick="toggleAudioForm()" class="flex-1 py-1.5 bg-white/5 text-white/70 text-xs rounded-xl">Vazgeç</button>
+                <button onclick="saveInlineAudio()" class="flex-1 py-1.5 bg-amber-400 text-black font-semibold text-xs rounded-xl shadow-xs">Kaydet</button>
+              </div>
+            </div>
+          ` : ''}
 
           <div class="space-y-2">
             ${state.ultrasoundAudios.map(aud => `
@@ -3541,8 +3650,8 @@ function getHealthSubtabContent() {
                     ${aud.isPlaying ? '■' : '▶'}
                   </button>
                   <div>
-                    <div class="font-medium text-white/95">${aud.title}</div>
-                    <div class="text-[10px] text-white/50 mt-0.5">${aud.date} · <strong class="text-emerald-300 font-semibold">${aud.bpm} BPM</strong> (${aud.duration})</div>
+                    <div class="font-medium text-white/95">${escapeHtml(aud.title)}</div>
+                    <div class="text-[10px] text-white/50 mt-0.5">${escapeHtml(aud.date)} · <strong class="text-emerald-300 font-semibold">${aud.bpm} BPM</strong> (${escapeHtml(aud.duration)})</div>
                   </div>
                 </div>
               </div>
@@ -3567,12 +3676,12 @@ function getHealthSubtabContent() {
                 <img src="${us.image}" class="w-full h-36 object-cover filter contrast-105">
                 <div class="p-3 space-y-1">
                   <div class="flex justify-between items-center">
-                    <span class="font-bold text-white text-xs">${us.title}</span>
-                    <span class="text-[10px] bg-white/10 text-white/70 px-2 py-0.5 rounded-full">${us.week}</span>
+                    <span class="font-bold text-white text-xs">${escapeHtml(us.title)}</span>
+                    <span class="text-[10px] bg-white/10 text-white/70 px-2 py-0.5 rounded-full">${escapeHtml(us.week)}</span>
                   </div>
-                  <div class="text-[10px] text-emerald-300 font-medium">${us.date} · ${us.doctor}</div>
+                  <div class="text-[10px] text-emerald-300 font-medium">${escapeHtml(us.date)} · ${escapeHtml(us.doctor)}</div>
                   <p class="text-[10px] text-white/60 leading-relaxed pt-1">
-                    "${us.desc}"
+                    "${escapeHtml(us.desc)}"
                   </p>
                 </div>
               </div>
@@ -3595,53 +3704,53 @@ function renderBirthTab() {
   const curW = state.baby.week;
   const data = getLifecycleDataForWeek(curW);
   const isEarlyTrimester = curW < 28;
+  const babyName = escapeHtml(state.baby.name || "Güneş");
+  const dueDateStr = escapeHtml((state.user && state.user.dueDate) || "24 Ekim 2026");
 
   return `
-    <div class="w-full h-full pt-16 pb-14 px-4 space-y-3.5 text-white overflow-y-auto">
+    <div class="w-full h-full pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+2.5rem))] px-5 space-y-3.5 text-white overflow-y-auto">
       
       <!-- Başlık Kartı (Haftaya Göre Dinamik Başlık & Trimester) -->
-      <div class="flex justify-between items-center pb-2 border-b border-white/10">
-        <div>
-          <h2 class="text-base font-semibold text-white/95 tracking-tight">
+      <div class="flex justify-between items-center pb-2 border-b border-white/10 gap-2">
+        <div class="min-w-0">
+          <h2 class="text-base font-serif font-semibold text-white/95 tracking-tight">
             ${curW < 14 ? '1. Trimester & Köklenme' : (curW < 28 ? '2. Trimester & Gelişim' : 'Doğum & Hazırlık')}
           </h2>
-          <p class="text-[10px] text-white/60">Güneş · ${curW}. Hafta (${state.baby.daysLeft} Gün Kaldı · 24 Ekim 2026)</p>
+          <p class="text-[11px] text-white/60 truncate">${babyName} · ${curW}. Hafta (${state.baby.daysLeft} Gün Kaldı · ${dueDateStr})</p>
         </div>
-        <button onclick="toggleWeekSelector()" class="text-[11px] ${curW >= 28 ? 'bg-rose-500/20 text-rose-200 border-rose-400/30' : 'bg-amber-500/20 text-amber-200 border-amber-400/30'} px-3 py-1 rounded-full border font-semibold shrink-0 flex items-center space-x-1">
-          <span>${data.trimester}</span>
-          <span class="text-[9px] opacity-70">✎</span>
+        <button onclick="toggleWeekSelector()" class="text-[11px] min-h-[38px] ${curW >= 28 ? 'bg-rose-500/20 text-rose-200 border-rose-400/30' : 'bg-amber-500/20 text-amber-200 border-amber-400/30'} px-3 py-1.5 rounded-full border font-semibold shrink-0 flex items-center space-x-1">
+          <span>${escapeHtml(data.trimester)}</span>
+          <span class="text-[10px] opacity-75">✎</span>
         </button>
       </div>
 
-      <!-- Alt Sekme Seçimi: Erken Trimesterler vs 3. Trimester -->
+      <!-- Alt Sekme Seçimi: Tam Genişlik 5'li Kompakt Çubuk -->
       ${isEarlyTrimester ? `
-        <!-- 1. ve 2. Trimester Sekme Çubuğu (Calm Tech Pill Tabs) -->
-        <div class="flex items-center space-x-1.5 overflow-x-auto no-scrollbar py-1 text-xs">
+        <div class="grid grid-cols-5 gap-1 py-1 text-xs">
           ${[
-            { id: 'overview', lbl: curW < 14 ? '🌱 Köklenme' : '🌿 Gelişim' },
-            { id: 'donts', lbl: '🛡️ Güvenlik' },
-            { id: 'dos', lbl: '✨ Öneriler' },
-            { id: 'partner', lbl: '👨 Oğuz' },
-            { id: 'questions', lbl: '👩‍⚕️ Doktor Soruları' }
+            { id: 'overview', lbl: curW < 14 ? 'Köklenme' : 'Gelişim' },
+            { id: 'donts', lbl: 'Güvenlik' },
+            { id: 'dos', lbl: 'Öneriler' },
+            { id: 'partner', lbl: 'Oğuz' },
+            { id: 'questions', lbl: 'Sorular' }
           ].map(sb => `
             <button onclick="setBirthSubtab('${sb.id}')"
-              class="px-3.5 py-2 rounded-2xl whitespace-nowrap transition-all font-medium ${state.birthModule.activeSubtab === sb.id ? 'bg-amber-400/20 text-amber-200 border border-amber-400/40 font-semibold shadow-xs' : 'bg-white/[0.04] text-white/50 hover:text-white/80'}">
+              class="min-h-[40px] px-1 py-2 rounded-xl text-[11px] font-medium text-center truncate transition-all ${state.birthModule.activeSubtab === sb.id ? 'bg-amber-400/20 text-amber-200 border border-amber-400/40 font-semibold shadow-xs' : 'bg-white/[0.04] text-white/60 hover:text-white/90 border border-transparent'}">
               ${sb.lbl}
             </button>
           `).join('')}
         </div>
       ` : `
-        <!-- 3. Trimester Doğum Paketi Sekme Çubuğu (Calm Tech Ferah Pill Tabs) -->
-        <div class="flex items-center space-x-1.5 overflow-x-auto no-scrollbar py-1 text-xs">
+        <div class="grid grid-cols-5 gap-1 py-1 text-xs">
           ${[
-            { id: 'kick', lbl: '🐾 Tekme 10' },
-            { id: 'waves', lbl: '🌊 Dalgalar' },
-            { id: 'bag', lbl: '🎒 Çanta' },
-            { id: 'plan', lbl: '📋 Plan A/B' },
-            { id: 'logistics', lbl: '📍 Lojistik' }
+            { id: 'kick', lbl: 'Tekme 10' },
+            { id: 'waves', lbl: 'Dalgalar' },
+            { id: 'bag', lbl: 'Çanta' },
+            { id: 'plan', lbl: 'Plan A/B' },
+            { id: 'logistics', lbl: 'Lojistik' }
           ].map(sb => `
             <button onclick="setBirthSubtab('${sb.id}')"
-              class="px-3.5 py-2 rounded-2xl whitespace-nowrap transition-all font-medium ${state.birthModule.activeSubtab === sb.id ? 'bg-amber-400/20 text-amber-200 border border-amber-400/40 font-semibold shadow-xs' : 'bg-white/[0.04] text-white/50 hover:text-white/80'}">
+              class="min-h-[40px] px-1 py-2 rounded-xl text-[11px] font-medium text-center truncate transition-all ${state.birthModule.activeSubtab === sb.id ? 'bg-amber-400/20 text-amber-200 border border-amber-400/40 font-semibold shadow-xs' : 'bg-white/[0.04] text-white/60 hover:text-white/90 border border-transparent'}">
               ${sb.lbl}
             </button>
           `).join('')}
@@ -3677,6 +3786,7 @@ function getBirthSubtabContent() {
   const curW = state.baby.week;
   const data = getLifecycleDataForWeek(curW);
   const isEarlyTrimester = curW < 28;
+  const babyName = escapeHtml(state.baby.name || "Güneş");
 
   // =========================================================================
   // 1. VE 2. TRİMESTER GÖRÜNÜMLERİ (1 - 27. HAFTALAR)
@@ -3685,42 +3795,42 @@ function getBirthSubtabContent() {
     // 1.1 GENEL BAKIŞ & FETAL KÖKLENME
     if (state.birthModule.activeSubtab === 'overview' || !state.birthModule.activeSubtab) {
       return `
-        <div class="space-y-3.5 animate-in fade-in duration-150 text-xs">
+        <div class="space-y-3.5 text-xs">
           <!-- Biyolojik Durum Kartı -->
           <div class="p-4 bg-gradient-to-br from-amber-950/40 via-white/5 to-white/5 rounded-3xl border border-amber-400/30 space-y-3 shadow-md">
-            <div class="flex justify-between items-start">
+            <div class="flex justify-between items-start gap-2">
               <div>
                 <span class="text-[10px] bg-amber-500/20 text-amber-200 border border-amber-400/30 px-2.5 py-0.5 rounded-full font-semibold">
-                  ${data.trimester} · ${curW}. Hafta
+                  ${escapeHtml(data.trimester)} · ${curW}. Hafta
                 </span>
-                <h3 class="text-sm font-bold text-white mt-1.5">${data.stageName}</h3>
+                <h3 class="text-sm font-bold text-white mt-1.5">${escapeHtml(data.stageName)}</h3>
               </div>
-              <div class="text-right">
-                <span class="text-amber-200 font-bold font-mono text-sm">${data.bpm} BPM</span>
-                <div class="text-[9px] text-white/50">Fetal Nabız</div>
+              <div class="text-right shrink-0">
+                <span class="text-emerald-300 font-semibold font-mono text-xs">110–160 bpm</span>
+                <div class="text-[10px] text-white/55">Fizyolojik Ritim</div>
               </div>
             </div>
 
             <!-- Fetal Metrikler -->
             <div class="grid grid-cols-3 gap-2 p-3 bg-black/40 rounded-2xl border border-white/5 text-center">
               <div>
-                <div class="text-[9px] text-white/50">Tahmini Ağırlık</div>
-                <div class="font-bold text-white text-xs mt-0.5 font-mono">${data.weight}</div>
+                <div class="text-[10px] text-white/55">Tahmini Ağırlık</div>
+                <div class="font-bold text-white text-xs mt-0.5 font-mono">${escapeHtml(data.weight)}</div>
               </div>
               <div>
-                <div class="text-[9px] text-white/50">Boyut</div>
-                <div class="font-bold text-amber-200 text-xs mt-0.5 font-mono">${data.height}</div>
+                <div class="text-[10px] text-white/55">Boyut</div>
+                <div class="font-bold text-amber-200 text-xs mt-0.5 font-mono">${escapeHtml(data.height)}</div>
               </div>
               <div>
-                <div class="text-[9px] text-white/50">Duruş / Konum</div>
-                <div class="font-bold text-emerald-300 text-xs mt-0.5 truncate">${data.presentation}</div>
+                <div class="text-[10px] text-white/55">Duruş / Konum</div>
+                <div class="font-bold text-emerald-300 text-xs mt-0.5 truncate">${escapeHtml(data.presentation)}</div>
               </div>
             </div>
 
             <!-- Beden Fısıltısı -->
             <div class="p-3 bg-white/5 rounded-2xl border border-white/5 space-y-1">
               <span class="text-[10px] font-bold text-amber-300 uppercase tracking-wider">Haftalık Beden Fısıltısı</span>
-              <p class="text-[11px] text-white/80 leading-relaxed">${data.bodyWhisper}</p>
+              <p class="text-[11px] text-white/80 leading-relaxed">${escapeHtml(data.bodyWhisper)}</p>
             </div>
           </div>
 
@@ -3731,20 +3841,20 @@ function getBirthSubtabContent() {
                 <span>🛡️</span>
                 <span>Bu Hafta Nelerden Kaçınmalısın?</span>
               </span>
-              <button onclick="setBirthSubtab('donts')" class="text-[10px] text-rose-300 hover:underline">Tümünü Gör ➔</button>
+              <button onclick="setBirthSubtab('donts')" class="text-[11px] text-rose-300 hover:underline">Tümünü Gör ➔</button>
             </div>
             <div class="space-y-1.5">
               ${(data.donts || []).slice(0, 2).map(item => `
-                <div class="p-2.5 bg-black/30 rounded-xl flex items-start space-x-2 text-[10px] text-rose-100/90 border border-rose-500/10">
+                <div class="p-2.5 bg-black/30 rounded-xl flex items-start space-x-2 text-[11px] text-rose-100/90 border border-rose-500/10">
                   <span class="text-rose-400 font-bold shrink-0 mt-0.5">✕</span>
-                  <span>${item}</span>
+                  <span>${escapeHtml(item)}</span>
                 </div>
               `).join('')}
             </div>
           </div>
 
           <!-- 3. Trimester Doğum Paketini Hızlı Keşfet -->
-          <button onclick="changePregnancyWeek(31); setBirthSubtab('kick');" class="w-full py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-amber-200 text-xs font-semibold rounded-2xl transition text-center flex items-center justify-center space-x-1.5">
+          <button onclick="changePregnancyWeek(31); setBirthSubtab('kick');" class="w-full min-h-[44px] py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-amber-200 text-xs font-semibold rounded-2xl transition text-center flex items-center justify-center space-x-1.5">
             <span>3. Trimester (31.H) Doğum Araçlarını Keşfet</span>
             <span>➔</span>
           </button>
@@ -3755,39 +3865,36 @@ function getBirthSubtabContent() {
     // 1.2 HAFTALIK GÜVENLİK KALKANI (NELERDEN KAÇINMALISIN?)
     if (state.birthModule.activeSubtab === 'donts') {
       return `
-        <div class="space-y-3.5 animate-in fade-in duration-150 text-xs">
+        <div class="space-y-3.5 text-xs">
           <div class="p-4 bg-rose-950/30 rounded-3xl border border-rose-500/30 space-y-2">
             <div class="flex items-center space-x-2">
               <span class="text-base">🛡️</span>
               <div>
                 <h3 class="font-bold text-rose-200 text-xs">${curW}. Hafta Güvenlik Kalkanı</h3>
-                <p class="text-[10px] text-rose-300/70">Bebeğin ve Buse'nin biyolojik sağlığı için kaçınılması gerekenler</p>
+                <p class="text-[11px] text-rose-300/75">Bebeğin ve annenin biyolojik sağlığı için kaçınılması gerekenler</p>
               </div>
             </div>
           </div>
 
           <div class="space-y-2">
-            ${(data.donts || []).map((item, idx) => {
+            ${(data.donts || []).map(item => {
               const high = /sauna|kaplıca|hamam|çiğ et|sushi|alkol|ibuprofen|aspirin|kanama|amniyon|düşme|erken|meme ucu masajı|aniden|kesinlikle/i.test(item);
-              const riskLabel = high ? 'YÜKSEK' : 'DİKKAT';
+              const riskLabel = high ? 'Önemli' : 'Dikkat';
               const riskCls = high
-                ? 'bg-rose-500/25 border-rose-400/40 text-rose-300'
-                : 'bg-amber-500/20 border-amber-400/30 text-amber-300';
+                ? 'bg-rose-500/25 border-rose-400/40 text-rose-200'
+                : 'bg-amber-500/20 border-amber-400/30 text-amber-200';
               const borderCls = high ? 'border-rose-500/30' : 'border-amber-500/20';
               return `
                 <div class="p-3.5 bg-black/40 rounded-2xl border ${borderCls} flex items-start space-x-2.5 text-xs text-white/90">
-                  <div class="flex flex-col items-center space-y-1 shrink-0 mt-0.5">
-                    <span class="w-5 h-5 rounded-full bg-rose-500/20 text-rose-300 flex items-center justify-center font-bold text-[10px]">✕</span>
-                    <span class="text-[7px] font-bold px-1 py-0.5 rounded border ${riskCls} leading-none">${riskLabel}</span>
-                  </div>
-                  <span class="leading-relaxed text-[11px]">${item}</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${riskCls} shrink-0 mt-0.5">${riskLabel}</span>
+                  <span class="leading-relaxed text-[11px]">${escapeHtml(item)}</span>
                 </div>
               `;
             }).join('')}
           </div>
 
-          <div class="p-3.5 bg-white/5 rounded-2xl border border-white/10 text-[10px] text-white/70 leading-relaxed">
-            💡 <strong class="text-amber-200">Klinik Not:</strong> Hamilelikte yapılması önerilenler kadar yapılmaması gerekenleri bilmek de maternal güvenliğin temelidir.
+          <div class="p-3.5 bg-white/5 rounded-2xl border border-white/10 text-[11px] text-white/75 leading-relaxed">
+            💡 <strong class="text-amber-200">Klinik Not:</strong> Hamilelikte yapılması önerilenler kadar kaçınılması gerekenleri bilmek de maternal güvenliğin temelidir.
           </div>
         </div>
       `;
@@ -3796,22 +3903,22 @@ function getBirthSubtabContent() {
     // 1.3 HAFTALIK YAPILMASI ÖNERİLENLER (DOS)
     if (state.birthModule.activeSubtab === 'dos') {
       return `
-        <div class="space-y-3.5 animate-in fade-in duration-150 text-xs">
+        <div class="space-y-3.5 text-xs">
           <div class="p-4 bg-emerald-950/30 rounded-3xl border border-emerald-500/30 space-y-2">
             <div class="flex items-center space-x-2">
               <span class="text-base">✓</span>
               <div>
                 <h3 class="font-bold text-emerald-200 text-xs">${curW}. Hafta Şifa & Destek Adımları</h3>
-                <p class="text-[10px] text-emerald-300/70">Bedenin ve bebeğin gelişimi için önerilen günlük pratikler</p>
+                <p class="text-[11px] text-emerald-300/75">Bedenin ve bebeğin gelişimi için önerilen günlük pratikler</p>
               </div>
             </div>
           </div>
 
           <div class="space-y-2">
-            ${(data.dos || []).map((item, idx) => `
+            ${(data.dos || []).map(item => `
               <div class="p-3.5 bg-black/40 rounded-2xl border border-emerald-500/20 flex items-start space-x-2.5 text-xs text-white/90">
                 <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">✓</span>
-                <span class="leading-relaxed text-[11px]">${item}</span>
+                <span class="leading-relaxed text-[11px]">${escapeHtml(item)}</span>
               </div>
             `).join('')}
           </div>
@@ -3822,17 +3929,17 @@ function getBirthSubtabContent() {
     // 1.4 OĞUZ'UN HAFTALIK GÖREVİ
     if (state.birthModule.activeSubtab === 'partner') {
       return `
-        <div class="space-y-3.5 animate-in fade-in duration-150 text-xs">
+        <div class="space-y-3.5 text-xs">
           <div class="p-4 bg-amber-950/30 rounded-3xl border border-amber-400/30 space-y-2.5">
-            <div class="flex items-center space-x-2">
-              <img src="${state.partner.avatar}" class="w-8 h-8 rounded-full object-cover border border-amber-400/40">
+            <div class="flex items-center space-x-2.5">
+              <img src="${escapeHtml(state.partner.avatar)}" class="w-8 h-8 rounded-full object-cover border border-amber-400/40">
               <div>
                 <h3 class="font-bold text-amber-200 text-xs">Oğuz'un ${curW}. Hafta Rolü</h3>
-                <p class="text-[10px] text-white/60">Eşlikçi & Koruyucu Çember Görevi</p>
+                <p class="text-[11px] text-white/60">Eşlikçi & Koruyucu Çember Görevi</p>
               </div>
             </div>
             <p class="text-[11px] text-white/90 leading-relaxed bg-black/40 p-3.5 rounded-2xl border border-white/5">
-              ${data.partnerMission || "Oğuz, Buse'nin bu haftaki fiziksel ve duygusal ihtiyaçlarında yanında ol, dinlenmesine ve su tüketimine destek sağla."}
+              ${escapeHtml(data.partnerMission || "Oğuz, Buse'nin bu haftaki fiziksel ve duygusal ihtiyaçlarında yanında ol, dinlenmesine ve su tüketimine destek sağla.")}
             </p>
           </div>
         </div>
@@ -3842,23 +3949,23 @@ function getBirthSubtabContent() {
     // 1.5 DOKTOR RANDEVU SORULARI
     if (state.birthModule.activeSubtab === 'questions') {
       return `
-        <div class="space-y-3.5 animate-in fade-in duration-150 text-xs">
+        <div class="space-y-3.5 text-xs">
           <div class="p-4 bg-sky-950/30 rounded-3xl border border-sky-400/30 space-y-2">
             <div class="flex items-center space-x-2">
               <span class="text-base">👩‍⚕️</span>
               <div>
-                <h3 class="font-bold text-sky-200 text-xs">Dr. Ayşe Yılmaz'a ${curW}. Hafta Soruları</h3>
-                <p class="text-[10px] text-sky-300/70">Klinik kontrolde sormak üzere hazırlanmış kontrol listesi</p>
+                <h3 class="font-bold text-sky-200 text-xs">${escapeHtml(state.user.doctorName || "Dr. Ayşe Yılmaz")}'a ${curW}. Hafta Soruları</h3>
+                <p class="text-[11px] text-sky-300/75">Klinik kontrolde sormak üzere hazırlanmış kontrol listesi</p>
               </div>
             </div>
           </div>
 
           <div class="space-y-2">
-            ${(data.doctorQuestions || []).map((q, idx) => `
-              <div class="p-3.5 bg-black/40 rounded-2xl border border-white/10 flex items-start space-x-2.5 text-xs text-white/90">
-                <input type="checkbox" class="mt-0.5 accent-sky-400 rounded cursor-pointer">
-                <span class="leading-relaxed text-[11px]">${q}</span>
-              </div>
+            ${(data.doctorQuestions || []).map(q => `
+              <label class="min-h-[44px] p-3.5 bg-black/40 hover:bg-white/5 rounded-2xl border border-white/10 flex items-start space-x-3 text-xs text-white/90 cursor-pointer transition">
+                <input type="checkbox" class="mt-0.5 w-4 h-4 accent-sky-400 rounded cursor-pointer shrink-0">
+                <span class="leading-relaxed text-[11px]">${escapeHtml(q)}</span>
+              </label>
             `).join('')}
           </div>
         </div>
@@ -3874,16 +3981,16 @@ function getBirthSubtabContent() {
     const k = state.birthModule.kickSession;
 
     return `
-      <div class="space-y-3.5 animate-in fade-in duration-150 text-xs">
+      <div class="space-y-3.5 text-xs">
         
         <!-- Cardiff 10 Kuralı Canlı Dokunmatik Sayaç Kartı -->
         <div class="p-4 bg-gradient-to-br from-amber-950/40 via-white/5 to-white/5 rounded-3xl border border-amber-400/30 text-center space-y-3 shadow-lg">
           <div class="flex justify-between items-center text-xs pb-1 border-b border-white/5">
             <div class="text-left">
               <span class="text-amber-200 font-bold text-xs tracking-tight">Fetal Hareket Sayacı</span>
-              <p class="text-[10px] text-white/50">Cardiff 10 Kuralı</p>
+              <p class="text-[11px] text-white/55">Cardiff 10 Kuralı</p>
             </div>
-            <span class="text-[10px] bg-amber-500/15 text-amber-200/90 border border-amber-400/25 px-2.5 py-1 rounded-full font-medium shrink-0">
+            <span class="text-[11px] bg-amber-500/15 text-amber-200/90 border border-amber-400/25 px-2.5 py-1 rounded-full font-medium shrink-0">
               Hedef: 2 Saatte 10
             </span>
           </div>
@@ -3893,22 +4000,36 @@ function getBirthSubtabContent() {
               <span class="text-5xl font-bold font-sans text-white tracking-tight">${k.count}</span>
               <span class="text-sm font-medium text-amber-200/80">/ 10 tekme</span>
             </div>
-            <p class="text-[11px] text-white/70 mt-1 font-light">
-              ${k.count >= 10 ? '<span class="text-emerald-300 font-medium">✓ Harika! Güneş bugünkü 10 hareket hedefini tamamladı.</span>' : `Başlangıç: <span class="font-mono text-white/90 font-medium">${k.startTime}</span> (${k.elapsedMinutes}. dakika)`}
+            <p class="text-[11px] text-white/75 mt-1 font-light">
+              ${k.count >= 10 ? `<span class="text-emerald-300 font-medium">✓ Harika! ${babyName} bugünkü 10 hareket hedefini tamamladı.</span>` : `Başlangıç: <span class="font-mono text-white/90 font-medium">${escapeHtml(k.startTime)}</span> (${k.elapsedMinutes}. dakika)`}
             </p>
           </div>
 
-          <!-- Canlı Tekme Dokunma Butonu -->
-          <button onclick="registerFetalKick()" class="w-full py-3.5 bg-gradient-to-r from-amber-500/25 to-amber-600/30 hover:from-amber-500/35 hover:to-amber-600/40 border border-amber-400/40 text-amber-200 font-bold text-xs rounded-2xl transition shadow-md active:scale-98 flex items-center justify-center space-x-1.5">
-            <span class="text-sm font-bold">+</span>
-            <span>Tekme / Hareket Hissettim</span>
-          </button>
+          <!-- Canlı Tekme Dokunma & Sıfırlama Butonları -->
+          <div class="flex items-center gap-2">
+            <button onclick="registerFetalKick()" class="flex-1 min-h-[44px] py-3 bg-gradient-to-r from-amber-500/25 to-amber-600/30 hover:from-amber-500/35 hover:to-amber-600/40 border border-amber-400/40 text-amber-200 font-bold text-xs rounded-2xl transition shadow-md active:scale-98 flex items-center justify-center space-x-1.5">
+              <span class="text-sm font-bold">+</span>
+              <span>Tekme / Hareket Hissettim</span>
+            </button>
+            <button onclick="resetKickSession()" class="min-h-[44px] px-3.5 py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white/75 font-medium text-xs rounded-2xl transition shrink-0">
+              Sayımı Sıfırla
+            </button>
+          </div>
 
-          <!-- Şefkatli Hareketsizlik Rehberi -->
-          <div class="p-3 bg-black/40 rounded-2xl border border-white/5 text-[10px] text-left text-white/75 space-y-1 leading-relaxed">
-            <span class="font-bold text-amber-200 block">Güneş Bugün Sessiz mi?</span>
+          ${state.birthModule.kickFeedbackNote ? `
+            <div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-[11px] text-emerald-200">
+              ${escapeHtml(state.birthModule.kickFeedbackNote)}
+            </div>
+          ` : ''}
+
+          <!-- Şefkatli Hareketsizlik Rehberi & Klinik Eşik -->
+          <div class="p-3 bg-black/40 rounded-2xl border border-white/5 text-[11px] text-left text-white/80 space-y-1.5 leading-relaxed">
+            <span class="font-bold text-amber-200 block">${babyName} Bugün Sessiz mi?</span>
             <p>
-              Bebekler gün içinde 20–40 dakikalık uyku döngülerine girer. Eğer hareket azaldıysa bir bardak soğuk su veya hafif tatlı bir besin alıp sol yanınıza uzanarak dinlenik sayım yapın.
+              Bebekler gün içinde 20–40 dakikalık uyku döngülerine girer. Hareket azaldıysa bir bardak su veya hafif bir atıştırmalık alıp sol yanınıza uzanarak dinlenik sayım yapın.
+            </p>
+            <p class="text-rose-200/95 font-medium pt-0.5 border-t border-white/10">
+              Klinik Güvenlik Notu: Dinlenmenize ve sıvı almanıza rağmen 2 saat içinde 10 hareket tamamlanamazsa veya hareketlerde belirgin azalma hissederseniz, ertesi günü beklemeden aynı gün hekiminize veya doğumhaneye başvurun.
             </p>
           </div>
         </div>
@@ -3916,20 +4037,20 @@ function getBirthSubtabContent() {
         <!-- 24 Saatlik Ritim & Aktif Saat Aralıkları -->
         <div class="p-4 bg-white/5 rounded-3xl border border-white/10 space-y-2.5">
           <div class="flex justify-between items-center">
-            <span class="font-bold text-white text-xs">Güneş'in Günlük Hareket Ritmi</span>
-            <span class="text-[10px] text-emerald-300 font-medium">${curW}. Hafta Analizi</span>
+            <span class="font-bold text-white text-xs">${babyName}'in Günlük Hareket Ritmi</span>
+            <span class="text-[11px] text-emerald-300 font-medium">${curW}. Hafta Analizi</span>
           </div>
 
           <div class="space-y-1.5">
             ${k.hourlyDistribution.map(h => `
               <div class="p-2.5 bg-white/5 rounded-xl flex items-center justify-between text-xs border border-white/5">
                 <div>
-                  <div class="font-medium text-white/90 text-[11px]">${h.hour}</div>
-                  <div class="text-[9px] text-white/50">${h.label}</div>
+                  <div class="font-medium text-white/90 text-xs">${escapeHtml(h.hour)}</div>
+                  <div class="text-[10px] text-white/55">${escapeHtml(h.label)}</div>
                 </div>
                 <div class="text-right">
                   <span class="font-bold text-amber-200 font-mono text-sm">${h.count}</span>
-                  <span class="text-[9px] text-white/50"> tekme</span>
+                  <span class="text-[10px] text-white/55"> tekme</span>
                 </div>
               </div>
             `).join('')}
@@ -3937,12 +4058,12 @@ function getBirthSubtabContent() {
         </div>
 
         <!-- 3. Trimester Kaçınılacaklar Uyarısı -->
-        <div class="p-3.5 bg-rose-950/25 rounded-2xl border border-rose-500/25 space-y-1.5 text-[10px] text-rose-200/90">
+        <div class="p-3.5 bg-rose-950/25 rounded-2xl border border-rose-500/25 space-y-1.5 text-[11px] text-rose-200/90">
           <span class="font-bold text-rose-200 flex items-center space-x-1">
             <span>🛡️</span>
             <span>3. Trimester Güvenlik Kalkanı:</span>
           </span>
-          <p>${(data.donts || [])[0] || "36. haftadan önce erken çatı muayenelerinden ve göğüs ucu stimülasyonundan kaçının."}</p>
+          <p>${escapeHtml((data.donts || [])[0] || "36. haftadan önce erken çatı muayenelerinden ve göğüs ucu stimülasyonundan kaçının.")}</p>
         </div>
 
       </div>
@@ -3953,15 +4074,15 @@ function getBirthSubtabContent() {
   if (state.birthModule.activeSubtab === "waves") {
     const c = state.birthModule.contractionTimer;
     return `
-      <div class="space-y-3.5 animate-in fade-in duration-150 text-xs">
+      <div class="space-y-3.5 text-xs">
         <div class="p-4 bg-gradient-to-br from-rose-950/40 via-white/5 to-white/5 rounded-3xl border border-rose-400/30 text-center space-y-3 shadow-lg">
           <div class="flex justify-between items-center text-xs pb-1 border-b border-white/5">
             <div class="text-left">
               <span class="text-rose-200 font-bold text-xs tracking-tight">Doğum Dalgası & Kasılma Sayacı</span>
-              <p class="text-[10px] text-white/50">Braxton Hicks vs 5-1-1 Analizi</p>
+              <p class="text-[11px] text-white/55">Braxton Hicks vs 5-1-1 Analizi</p>
             </div>
             <span class="text-[10px] ${c.analysisStatus === 'active_labor' ? 'bg-rose-500 text-white animate-pulse' : 'bg-amber-500/20 text-amber-200 border border-amber-400/30'} px-2.5 py-1 rounded-full font-bold shrink-0">
-              ${c.analysisStatus === 'active_labor' ? '🚨 Aktif Doğum' : '🌱 Hazırlık (Braxton Hicks)'}
+              ${c.analysisStatus === 'active_labor' ? 'Aktif Doğum Ritmi' : 'Hazırlık (Braxton Hicks)'}
             </span>
           </div>
 
@@ -3969,24 +4090,33 @@ function getBirthSubtabContent() {
             <div class="text-5xl font-mono font-bold text-white tracking-tight">
               ${Math.floor(c.currentSeconds / 60).toString().padStart(2, '0')}:${(c.currentSeconds % 60).toString().padStart(2, '0')}
             </div>
-            <p class="text-[10px] text-white/60 mt-1 font-light">
-              ${c.isRunning ? 'Dalga sürüyor... Derin burun nefesi alın' : 'Son Dalga: ' + c.lastDuration + ' sn (Aralık: ' + c.lastFrequency + ' dk)'}
+            <p class="text-[11px] text-white/65 mt-1 font-light">
+              ${c.isRunning ? 'Dalga sürüyor... Derin burun nefesi alın' : 'Son Dalga: ' + c.lastDuration + ' sn (İki Dalga Arası: ' + c.lastFrequency + ' dk)'}
             </p>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
-            <button onclick="toggleContractionTimer()" class="w-full py-3.5 ${c.isRunning ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-gradient-to-r from-rose-500/30 to-rose-600/40 border border-rose-400/40 text-rose-200'} font-bold text-xs rounded-2xl transition shadow-md flex items-center justify-center space-x-1.5">
+            <button onclick="toggleContractionTimer()" class="w-full min-h-[44px] py-3 ${c.isRunning ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-gradient-to-r from-rose-500/30 to-rose-600/40 border border-rose-400/40 text-rose-200'} font-bold text-xs rounded-2xl transition shadow-md flex items-center justify-center space-x-1.5">
               <span>${c.isRunning ? 'Dalga Bitti (Kaydet)' : 'Dalga Başladı'}</span>
             </button>
-            <button onclick="resetContractionTimer()" class="w-full py-3.5 bg-white/5 hover:bg-white/10 border border-white/10 text-white/70 font-semibold text-xs rounded-2xl transition">
+            <button onclick="resetContractionTimer()" class="w-full min-h-[44px] py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white/75 font-semibold text-xs rounded-2xl transition">
               Sıfırla
             </button>
           </div>
 
-          <div class="p-3 bg-black/40 rounded-2xl border border-white/5 text-[10px] text-left text-white/75 space-y-1 leading-relaxed">
-            <span class="font-bold text-amber-200 block">5-1-1 Kuralı Nedir?</span>
+          ${state.birthModule.waveFeedbackNote ? `
+            <div class="p-2.5 rounded-xl bg-white/10 border border-white/15 text-[11px] text-amber-200">
+              ${escapeHtml(state.birthModule.waveFeedbackNote)}
+            </div>
+          ` : ''}
+
+          <div class="p-3 bg-black/40 rounded-2xl border border-white/5 text-[11px] text-left text-white/80 space-y-1.5 leading-relaxed">
+            <span class="font-bold text-amber-200 block">5-1-1 Kuralı ve Hafta Güvenliği</span>
             <p>
-              Dalgalar <strong>5 dakikada bir</strong> geliyorsa, her biri en az <strong>1 dakika</strong> sürüyorsa ve bu düzen <strong>1 saattir</strong> devam ediyorsa hastaneye yola çıkma vaktidir.
+              37. hafta sonrasında dalgalar <strong>5 dakikada bir</strong> geliyorsa, her biri en az <strong>1 dakika</strong> sürüyorsa ve bu düzen <strong>1 saattir</strong> devam ediyorsa hastaneye yola çıkma vaktidir.
+            </p>
+            <p class="text-rose-200/95 font-medium pt-0.5 border-t border-white/10">
+              Erken Hafta Notu: 37. haftadan önce düzenli aralıklarla gelen kasılmalarda, su gelişi veya kanama durumunda 5-1-1 kuralını beklemeden aynı gün hekiminize başvurun.
             </p>
           </div>
         </div>
@@ -3998,12 +4128,12 @@ function getBirthSubtabContent() {
             ${c.waveHistory.map(w => `
               <div class="p-2.5 bg-white/5 rounded-xl flex items-center justify-between text-xs border border-white/5">
                 <div>
-                  <div class="font-mono text-white/90 text-[11px]">${w.time}</div>
-                  <div class="text-[9px] text-white/50">${w.isBraxton ? 'Yalancı Kasılma (Düzensiz)' : 'Düzenli Dalga'}</div>
+                  <div class="font-mono text-white/90 text-xs">${escapeHtml(w.time)}</div>
+                  <div class="text-[10px] text-white/55">${w.isBraxton ? 'Hazırlık Dalgası (Braxton Hicks)' : 'Düzenli Dalga'}</div>
                 </div>
                 <div class="text-right">
                   <span class="font-bold text-amber-200 font-mono text-xs">${w.duration} sn</span>
-                  <span class="text-[9px] text-white/50"> / ${w.frequency} dk ara</span>
+                  <span class="text-[10px] text-white/55"> / ${w.frequency} dk ara</span>
                 </div>
               </div>
             `).join('')}
@@ -4020,32 +4150,31 @@ function getBirthSubtabContent() {
     const items = state.birthModule.bagItems.filter(i => i.category === curCat);
 
     return `
-      <div class="space-y-3.5 animate-in fade-in duration-150 text-xs">
-        <div class="p-3 bg-gradient-to-r from-amber-500/10 via-white/5 to-white/5 rounded-2xl border border-amber-400/20 flex justify-between items-center text-[10px]">
-          <div>
-            <span class="font-semibold text-amber-200">Tahmini Taburcu Havası:</span>
-            <div class="text-white/70">${state.birthModule.dischargeWeather.temp}</div>
-          </div>
-          <span class="text-[9px] bg-white/10 px-2 py-0.5 rounded-full text-white/60">${state.birthModule.dischargeWeather.dateRange}</span>
+      <div class="space-y-3.5 text-xs">
+        <div class="p-3.5 bg-gradient-to-r from-amber-500/10 via-white/5 to-white/5 rounded-2xl border border-amber-400/20 space-y-1 text-[11px]">
+          <div class="font-semibold text-amber-200">🍂 Mevsimsel Taburcu Giyim Rehberi</div>
+          <p class="text-white/75 leading-relaxed">
+            Doğum mevsimine uygun kat kat organik pamuklu zıbın, nefes alan müslin örtü ve güvenli oto koltuğu hazırlığı önerilir.
+          </p>
         </div>
 
-        <div class="grid grid-cols-4 gap-1 bg-white/5 p-1 rounded-2xl text-[10px]">
+        <div class="grid grid-cols-4 gap-1 bg-white/5 p-1 rounded-2xl text-[11px]">
           ${cats.map(c => {
             const catItems = state.birthModule.bagItems.filter(i => i.category === c);
             const catDone = catItems.filter(i => i.done).length;
             const allDone = catDone === catItems.length && catItems.length > 0;
             return `
-              <button onclick="setBagCategory('${c}')" class="py-2 px-1 text-center rounded-xl transition leading-tight ${curCat === c ? 'bg-amber-500/25 text-amber-200 font-bold border border-amber-400/30' : 'text-white/50 hover:text-white/70'}">
-                <div>${c}</div>
-                <div class="text-[8px] mt-0.5 font-mono ${allDone ? 'text-emerald-400' : 'text-white/35'}">${catDone}/${catItems.length}</div>
+              <button onclick="setBagCategory('${c}')" class="min-h-[42px] py-2 px-1 text-center rounded-xl transition leading-tight ${curCat === c ? 'bg-amber-500/25 text-amber-200 font-bold border border-amber-400/30' : 'text-white/60 hover:text-white/85'}">
+                <div>${escapeHtml(c)}</div>
+                <div class="text-[10px] mt-0.5 font-mono ${allDone ? 'text-emerald-400' : 'text-white/45'}">${catDone}/${catItems.length}</div>
               </button>
             `;
           }).join('')}
         </div>
 
         <div class="space-y-1.5 mt-1">
-          <div class="flex justify-between text-[10px]">
-            <span class="text-white/50">${curCat} · İlerleme</span>
+          <div class="flex justify-between text-[11px]">
+            <span class="text-white/60">${escapeHtml(curCat)} · İlerleme</span>
             <span class="font-semibold ${items.filter(i=>i.done).length === items.length && items.length > 0 ? 'text-emerald-400' : 'text-amber-300'}">
               ${items.filter(i=>i.done).length} / ${items.length} Hazır
             </span>
@@ -4058,14 +4187,14 @@ function getBirthSubtabContent() {
 
         <div class="space-y-2">
           ${items.map(item => `
-            <div onclick="toggleBagItem(${item.id})" class="p-3 bg-white/5 hover:bg-white/10 rounded-2xl border border-white/5 flex items-start space-x-3 cursor-pointer transition">
-              <input type="checkbox" ${item.done ? 'checked' : ''} class="mt-0.5 accent-amber-400 rounded cursor-pointer">
-              <div class="flex-1">
-                <div class="flex justify-between items-center">
-                  <span class="font-medium ${item.done ? 'line-through text-white/40' : 'text-white/90'} text-[11px]">${item.title}</span>
-                  <span class="text-[9px] ${item.priority === 'Kritik' ? 'text-rose-300 bg-rose-500/20' : 'text-amber-200 bg-amber-500/20'} px-1.5 py-0.5 rounded-full font-mono">${item.priority}</span>
+            <div onclick="toggleBagItem(${item.id})" class="min-h-[44px] p-3 bg-white/5 hover:bg-white/10 rounded-2xl border border-white/5 flex items-start space-x-3 cursor-pointer transition">
+              <input type="checkbox" ${item.done ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-amber-400 rounded cursor-pointer shrink-0">
+              <div class="flex-1 min-w-0">
+                <div class="flex justify-between items-center gap-2">
+                  <span class="font-medium ${item.done ? 'line-through text-white/45' : 'text-white/95'} text-xs">${escapeHtml(item.title)}</span>
+                  <span class="text-[10px] ${item.priority === 'Kritik' ? 'text-rose-300 bg-rose-500/20' : 'text-amber-200 bg-amber-500/20'} px-2 py-0.5 rounded-full font-mono shrink-0">${escapeHtml(item.priority)}</span>
                 </div>
-                <p class="text-[9px] text-white/50 mt-0.5">${item.note}</p>
+                <p class="text-[11px] text-white/55 mt-0.5">${escapeHtml(item.note)}</p>
               </div>
             </div>
           `).join('')}
@@ -4077,28 +4206,31 @@ function getBirthSubtabContent() {
   // 4. DOĞUM TERCİH BELGESİ (PLAN A / PLAN B)
   if (state.birthModule.activeSubtab === "plan") {
     const isPlanA = state.birthModule.birthPlanTab === "planA";
+    const planKey = isPlanA ? "planA" : "planB";
     const items = isPlanA ? state.birthModule.planA_items : state.birthModule.planB_items;
 
     return `
-      <div class="space-y-3.5 animate-in fade-in duration-150 text-xs">
+      <div class="space-y-3.5 text-xs">
         <div class="grid grid-cols-2 gap-1.5 bg-white/5 p-1 rounded-2xl text-[11px]">
-          <button onclick="setBirthPlanTab('planA')" class="py-2.5 text-center rounded-xl transition ${isPlanA ? 'bg-emerald-500/25 text-emerald-200 font-bold border border-emerald-400/40' : 'text-white/50'}">
+          <button onclick="setBirthPlanTab('planA')" class="min-h-[42px] py-2.5 text-center rounded-xl transition ${isPlanA ? 'bg-emerald-500/25 text-emerald-200 font-bold border border-emerald-400/40' : 'text-white/60'}">
             Plan A: Doğal Doğum
           </button>
-          <button onclick="setBirthPlanTab('planB')" class="py-2.5 text-center rounded-xl transition ${!isPlanA ? 'bg-rose-500/25 text-rose-200 font-bold border border-rose-400/40' : 'text-white/50'}">
-            Plan B: Acil Sezaryen
+          <button onclick="setBirthPlanTab('planB')" class="min-h-[42px] py-2.5 text-center rounded-xl transition ${!isPlanA ? 'bg-rose-500/25 text-rose-200 font-bold border border-rose-400/40' : 'text-white/60'}">
+            Plan B: Sezaryen Güvencesi
           </button>
         </div>
 
+        <p class="text-[11px] text-white/60 px-1">Tercihlerinize dokunarak doğum planınıza ekleyip çıkarabilirsiniz:</p>
+
         <div class="space-y-2">
           ${items.map(item => `
-            <div class="p-3.5 bg-white/5 rounded-2xl border border-white/5 space-y-1">
+            <button onclick="toggleBirthPlanItem('${planKey}', ${item.id})" class="w-full min-h-[44px] p-3.5 rounded-2xl border text-left transition space-y-1 ${item.selected !== false ? 'bg-white/5 border-emerald-400/35' : 'bg-black/25 border-white/10 opacity-65'}">
               <div class="flex items-center space-x-2">
-                <span class="text-emerald-300 font-bold">✓</span>
-                <span class="font-semibold text-white/90 text-[11px]">${item.title}</span>
+                <span class="w-4 h-4 rounded-md border flex items-center justify-center text-[11px] shrink-0 ${item.selected !== false ? 'bg-emerald-500 border-emerald-400 text-black font-bold' : 'border-white/30'}">${item.selected !== false ? '✓' : ''}</span>
+                <span class="font-semibold text-white/95 text-xs">${escapeHtml(item.title)}</span>
               </div>
-              <p class="text-[10px] text-white/70 pl-4 leading-relaxed">${item.desc}</p>
-            </div>
+              <p class="text-[11px] text-white/70 pl-6 leading-relaxed">${escapeHtml(item.desc)}</p>
+            </button>
           `).join('')}
         </div>
       </div>
@@ -4108,33 +4240,44 @@ function getBirthSubtabContent() {
   // 5. LOJİSTİK & KRİZ YÖNETİMİ
   if (state.birthModule.activeSubtab === "logistics") {
     return `
-      <div class="space-y-3.5 animate-in fade-in duration-150 text-xs">
-        <div class="p-4 bg-gradient-to-br from-rose-950/30 via-white/5 to-white/5 rounded-3xl border border-rose-400/30 space-y-2.5">
-          <span class="text-[10px] font-bold text-rose-300 uppercase tracking-wider">Hızlı Acil Arama</span>
-          <div class="space-y-2">
-            ${state.birthModule.emergencyContacts.map(c => `
-              <div class="p-3 bg-black/40 rounded-2xl border border-white/5 flex justify-between items-center">
-                <div>
-                  <div class="font-bold text-white text-xs">${c.name}</div>
-                  <div class="text-[9px] text-white/50">${c.role} · ${c.note}</div>
-                </div>
-                <a href="tel:${c.phone}" class="px-3 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 font-bold text-[10px] rounded-xl transition">
-                  Ara 📞
-                </a>
-              </div>
-            `).join('')}
+      <div class="space-y-3.5 text-xs">
+        <div class="p-4 bg-gradient-to-br from-rose-950/30 via-white/5 to-white/5 rounded-3xl border border-rose-400/30 space-y-3">
+          <div class="flex justify-between items-center">
+            <span class="text-[11px] font-bold text-rose-300 uppercase tracking-wider">Hızlı Acil Arama & Ulaşım</span>
+            <span class="text-[10px] text-white/55">${escapeHtml(state.user.hospitalName || "Manisa Şehir Hastanesi")}</span>
           </div>
+          <div class="space-y-2">
+            ${state.birthModule.emergencyContacts.map(c => {
+              const safePhone = String(c.phone || '').replace(/[^0-9+]/g, '');
+              return `
+                <div class="p-3 bg-black/40 rounded-2xl border border-white/5 flex justify-between items-center gap-2.5">
+                  <div class="min-w-0">
+                    <div class="font-bold text-white text-xs truncate">${escapeHtml(c.name)}</div>
+                    <div class="text-[11px] text-white/55">${escapeHtml(c.role)} · ${escapeHtml(c.note)}</div>
+                  </div>
+                  <a href="tel:${safePhone}" onclick="triggerHaptic(20)" class="min-h-[40px] px-3.5 py-2 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 font-bold text-xs rounded-xl transition flex items-center justify-center shrink-0 whitespace-nowrap">
+                    Ara 📞
+                  </a>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <button onclick="openHospitalNavigation()" class="w-full min-h-[44px] py-3 px-4 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-semibold text-xs rounded-2xl transition flex items-center justify-between">
+            <span>🗺️ Manisa Şehir Hastanesi Yol Tarifi Aç</span>
+            <span>➔</span>
+          </button>
         </div>
 
-        <!-- Carlos Emanet Kartı -->
+        <!-- Ev & Yakın Bakım Emanet Kartı -->
         <div class="p-4 bg-white/5 rounded-3xl border border-white/10 space-y-2">
           <div class="flex justify-between items-center">
-            <span class="font-bold text-white text-xs">🐕 Carlos'un Bakım Planı</span>
-            <span class="text-[10px] text-emerald-300">Onaylandı</span>
+            <span class="font-bold text-white text-xs">🏡 Ev & Yakın Bakım Emanet Planı</span>
+            <span class="text-[11px] text-emerald-300">Hazır ✓</span>
           </div>
-          <div class="p-3 bg-black/40 rounded-2xl border border-white/5 text-[10px] space-y-1">
-            <div class="text-white/90">Emanetçi: <strong class="text-amber-200">${state.pet.caretaker}</strong></div>
-            <div class="text-white/60">${state.pet.note}</div>
+          <div class="p-3 bg-black/40 rounded-2xl border border-white/5 text-[11px] space-y-1">
+            <div class="text-white/90">Emanetçi / Destek Kişisi: <strong class="text-amber-200">${escapeHtml(state.pet.caretaker)}</strong></div>
+            <div class="text-white/65 leading-relaxed">${escapeHtml(state.pet.note)}</div>
           </div>
         </div>
       </div>
@@ -4149,57 +4292,81 @@ function getBirthSubtabContent() {
 // =========================================================================
 function renderCalendarTab() {
   const cMod = state.calendarModule;
+  const dueDateLabel = escapeHtml((state.user && state.user.dueDate) || "24 Ekim 2026");
+  const babyName = escapeHtml((state.baby && state.baby.name) || "Güneş");
 
   return `
-    <div class="w-full h-full pt-16 pb-14 px-4 space-y-3.5 text-white overflow-y-auto">
+    <div class="w-full h-full pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+2rem))] px-4 space-y-3.5 text-white overflow-y-auto">
       
       <!-- Başlık & Sonraki Randevu Geri Sayım Rozeti -->
       <div class="flex justify-between items-center pb-2 border-b border-white/10">
         <div>
           <h2 class="text-base font-semibold text-white/95 tracking-tight">Bütünleşik Takvim</h2>
-          <p class="text-[10px] text-white/60">Güneş · ${state.baby.week}. Hafta (${state.baby.daysLeft} Gün Kaldı · 24 Ekim 2026)</p>
+          <p class="text-[11px] text-white/60">${babyName} · ${state.baby.week}. Hafta (${state.baby.daysLeft} Gün Kaldı · ${dueDateLabel})</p>
         </div>
-        <button onclick="addNewAppointment()" class="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 text-[10px] font-bold rounded-xl transition">
-          + Randevu Ekle
+        <button onclick="toggleNewAppointmentForm()" class="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 text-[11px] font-bold rounded-xl transition shrink-0">
+          ${cMod.isNewAppointmentFormOpen ? '✕ Kapat' : '+ Randevu Ekle'}
         </button>
       </div>
 
+      ${cMod.calendarFeedbackNote ? `
+        <div class="px-3 py-2 bg-emerald-500/15 border border-emerald-400/30 rounded-xl text-[11px] text-emerald-200 font-medium text-center">
+          ${escapeHtml(cMod.calendarFeedbackNote)}
+        </div>
+      ` : ''}
+
+      ${cMod.isNewAppointmentFormOpen ? `
+        <div class="p-3.5 bg-black/50 rounded-2xl border border-amber-400/35 space-y-2.5 text-xs">
+          <div class="text-[11px] font-bold text-amber-200">Yeni Klinik Randevu Planla</div>
+          <input id="inlineAppTitleInput" type="text" maxlength="60" placeholder="Randevu başlığı (Örn: 33. Hafta NST Kontrolü)" class="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-xl text-white text-xs focus:outline-none focus:border-amber-400/60" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="inlineAppDateInput" type="text" maxlength="40" placeholder="Tarih & Saat (17 Eylül · 11:00)" class="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-xl text-white text-xs focus:outline-none focus:border-amber-400/60" />
+            <input id="inlineAppDoctorInput" type="text" maxlength="40" value="${escapeHtml(cMod.nextCountdown.doctor || 'Dr. Ayşe Yılmaz')}" placeholder="Hekim / Uzman" class="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-xl text-white text-xs focus:outline-none focus:border-amber-400/60" />
+          </div>
+          <input id="inlineAppFocusInput" type="text" maxlength="120" placeholder="Klinik odak / not (Örn: Fetal kalp atış ritmi ve gelişim takibi)" class="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-xl text-white text-xs focus:outline-none focus:border-amber-400/60" />
+          <div class="flex justify-end gap-2 pt-1">
+            <button onclick="toggleNewAppointmentForm()" class="px-3 py-1.5 bg-white/5 hover:bg-white/10 rounded-xl text-[11px] text-white/70">İptal</button>
+            <button onclick="saveInlineAppointment()" class="px-3.5 py-1.5 bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/40 rounded-xl text-[11px] font-bold text-amber-200">Kaydet</button>
+          </div>
+        </div>
+      ` : ''}
+
       <!-- Yaklaşan Randevu Geri Sayım Kartı -->
       <div class="p-4 bg-gradient-to-br from-amber-950/40 via-white/5 to-white/5 rounded-3xl border border-amber-400/30 space-y-2.5 shadow-md">
-        <div class="flex justify-between items-start">
+        <div class="flex justify-between items-start gap-2">
           <div>
             <span class="text-[10px] font-semibold text-amber-300 uppercase tracking-wider">Sıradaki Klinik Randevu</span>
-            <div class="font-bold text-white text-xs mt-0.5">${cMod.nextCountdown.type}</div>
+            <div class="font-bold text-white text-xs mt-0.5">${escapeHtml(cMod.nextCountdown.type)}</div>
           </div>
           <span class="text-[11px] font-bold text-amber-200 bg-amber-500/20 border border-amber-400/30 px-2.5 py-1 rounded-full shrink-0">
             ${cMod.nextCountdown.days} Gün Kaldı
           </span>
         </div>
 
-        <div class="p-2.5 bg-black/40 rounded-2xl border border-white/5 text-[10px] space-y-1">
-          <div class="text-white/80 font-medium">📅 ${cMod.nextCountdown.targetDate}</div>
-          <div class="text-white/60">👩‍⚕️ ${cMod.nextCountdown.doctor} · Manisa Şehir Hastanesi</div>
+        <div class="p-2.5 bg-black/40 rounded-2xl border border-white/5 text-[11px] space-y-1">
+          <div class="text-white/85 font-medium">📅 ${escapeHtml(cMod.nextCountdown.targetDate)}</div>
+          <div class="text-white/65">👩‍⚕️ ${escapeHtml(cMod.nextCountdown.doctor)} · Manisa Şehir Hastanesi</div>
         </div>
 
         <div class="grid grid-cols-2 gap-2 pt-0.5">
-          <button onclick="exportCalendarICS()" class="py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-amber-200 font-semibold rounded-xl text-[10px] transition text-center">
-            Telefon Takvimine Ekle
+          <button onclick="exportCalendarICS()" class="py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-amber-200 font-semibold rounded-xl text-[11px] transition text-center">
+            📅 Takvime Ekle (.ics)
           </button>
-          <button onclick="openHospitalNavigation()" class="py-2 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 font-semibold rounded-xl text-[10px] transition text-center">
-            Hastane Rotasını Gör
+          <button onclick="openHospitalNavigation()" class="py-2 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 font-semibold rounded-xl text-[11px] transition text-center">
+            🗺️ Hastane Rotası
           </button>
         </div>
       </div>
 
       <!-- 3 Alt Sekme (Randevular, Yol Haritası, Günlük Hafıza) -->
       <div class="grid grid-cols-3 gap-1 bg-white/5 p-1 rounded-2xl text-[11px]">
-        <button onclick="setCalendarSubtab('appointments')" class="py-2 rounded-xl transition text-center truncate ${cMod.activeSubtab === 'appointments' ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/50'}">
+        <button onclick="setCalendarSubtab('appointments')" class="py-2 rounded-xl transition text-center truncate ${cMod.activeSubtab === 'appointments' ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/55'}">
           Randevular & NST
         </button>
-        <button onclick="setCalendarSubtab('timeline')" class="py-2 rounded-xl transition text-center truncate ${cMod.activeSubtab === 'timeline' ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/50'}">
+        <button onclick="setCalendarSubtab('timeline')" class="py-2 rounded-xl transition text-center truncate ${cMod.activeSubtab === 'timeline' ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/55'}">
           Yol Haritası (${state.baby.week <= 13 ? '1-13' : (state.baby.week <= 27 ? '14-27' : '28-40')})
         </button>
-        <button onclick="setCalendarSubtab('history')" class="py-2 rounded-xl transition text-center truncate ${cMod.activeSubtab === 'history' ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/50'}">
+        <button onclick="setCalendarSubtab('history')" class="py-2 rounded-xl transition text-center truncate ${cMod.activeSubtab === 'history' ? 'bg-white/20 text-white font-bold shadow-xs' : 'text-white/55'}">
           Günlük Hafıza
         </button>
       </div>
@@ -4219,6 +4386,7 @@ function setCalendarSubtab(tab) {
 
 function getCalendarSubtabContent() {
   const cMod = state.calendarModule;
+  const babyName = escapeHtml((state.baby && state.baby.name) || "Güneş");
 
   // 1. RANDEVULAR & NST LİSTESİ + DOKTORA SORULACAK SORULAR
   if (cMod.activeSubtab === "appointments") {
@@ -4226,34 +4394,41 @@ function getCalendarSubtabContent() {
       <div class="space-y-3 animate-in fade-in duration-150 text-xs">
         ${cMod.appointments.map(app => `
           <div class="p-4 bg-white/5 rounded-3xl border border-white/10 space-y-3 shadow-sm">
-            <div class="flex justify-between items-start">
+            <div class="flex justify-between items-start gap-2">
               <div>
-                <span class="font-bold text-white text-xs">${app.title}</span>
-                <p class="text-[10px] text-emerald-300 font-medium mt-0.5">${app.dateFormatted}</p>
+                <span class="font-bold text-white text-xs">${escapeHtml(app.title)}</span>
+                <p class="text-[11px] text-emerald-300 font-medium mt-0.5">${escapeHtml(app.dateFormatted)}</p>
               </div>
-              <span class="text-[9px] px-2 py-0.5 rounded-full ${app.badgeColor === 'rose' ? 'bg-rose-500/20 text-rose-200 border border-rose-400/30' : 'bg-white/10 text-white/70'} font-semibold shrink-0">
-                ${app.status}
+              <span class="text-[10px] px-2.5 py-0.5 rounded-full ${app.badgeColor === 'rose' ? 'bg-rose-500/20 text-rose-200 border border-rose-400/30' : 'bg-white/10 text-white/75'} font-semibold shrink-0">
+                ${escapeHtml(app.status)}
               </span>
             </div>
 
-            <div class="text-[10px] text-white/60 leading-relaxed pl-1 border-l-2 border-amber-400/40">
-              <span class="text-white/80 font-medium">Klinik Odak:</span> ${app.focus}
+            <div class="text-[11px] text-white/65 leading-relaxed pl-2 border-l-2 border-amber-400/40">
+              <span class="text-white/85 font-medium">Klinik Odak:</span> ${escapeHtml(app.focus)}
             </div>
 
-            <!-- Doktora Sorulacak Sorular (İnteraktif) -->
+            <!-- Doktora Sorulacak Sorular (İnteraktif & 44px Dokunma Alanı) -->
             <div class="p-3 bg-black/40 rounded-2xl border border-white/5 space-y-2">
               <div class="flex justify-between items-center">
-                <span class="text-[10px] font-bold text-amber-200/90 uppercase tracking-wider">Dr. Ayşe Yılmaz'a Sorulacaklar:</span>
-                <button onclick="addQuestionToAppointment(${app.id})" class="text-[10px] text-amber-300 font-semibold hover:underline">
-                  + Soru Ekle
+                <span class="text-[10px] font-bold text-amber-200/90 uppercase tracking-wider">${escapeHtml(app.doctor || 'Dr. Ayşe Yılmaz')} Sorulacaklar:</span>
+                <button onclick="addQuestionToAppointment(${Number(app.id)})" class="px-2.5 py-1 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 rounded-lg text-[10px] text-amber-200 font-semibold transition">
+                  ${cMod.activeQuestionFormAppId === app.id ? '✕ Kapat' : '+ Soru Ekle'}
                 </button>
               </div>
 
-              <div class="space-y-1.5">
-                ${app.questions.map((q, qIdx) => `
-                  <div class="flex items-start space-x-2 text-[10px]">
-                    <input type="checkbox" ${q.done ? 'checked' : ''} onchange="toggleAppointmentQuestion(${app.id}, ${qIdx})" class="w-3.5 h-3.5 rounded accent-amber-400 mt-0.5 cursor-pointer shrink-0">
-                    <span class="${q.done ? 'line-through text-white/40' : 'text-white/85'} leading-tight">${q.text}</span>
+              ${cMod.activeQuestionFormAppId === app.id ? `
+                <div class="flex gap-1.5 pt-1">
+                  <input id="inlineQuestionInput_${Number(app.id)}" type="text" maxlength="120" placeholder="Hekime sorulacak notu yazın..." class="flex-1 px-2.5 py-1.5 bg-white/5 border border-white/15 rounded-xl text-white text-[11px] focus:outline-none focus:border-amber-400/60" />
+                  <button onclick="saveInlineAppointmentQuestion(${Number(app.id)})" class="px-3 py-1.5 bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/40 rounded-xl text-[11px] font-bold text-amber-200 shrink-0">Ekle</button>
+                </div>
+              ` : ''}
+
+              <div class="space-y-1">
+                ${(app.questions || []).map((q, qIdx) => `
+                  <div onclick="toggleAppointmentQuestion(${Number(app.id)}, ${qIdx})" class="flex items-center space-x-2.5 text-[11px] min-h-[38px] px-2 py-1.5 rounded-xl hover:bg-white/5 cursor-pointer transition">
+                    <input type="checkbox" ${q.done ? 'checked' : ''} onclick="event.stopPropagation(); toggleAppointmentQuestion(${Number(app.id)}, ${qIdx})" class="w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0">
+                    <span class="${q.done ? 'line-through text-white/40' : 'text-white/85'} leading-snug">${escapeHtml(q.text)}</span>
                   </div>
                 `).join('')}
               </div>
@@ -4265,33 +4440,38 @@ function getCalendarSubtabContent() {
     `;
   }
 
-  // 2. 31-40. HAFTA KLİNİK YOL HARİTASI (MILESTONE TIMELINE)
+  // 2. KLİNİK YOL HARİTASI (MILESTONE TIMELINE)
   else if (cMod.activeSubtab === "timeline") {
+    const trimesterLabel = state.baby.week <= 13
+      ? "1. Trimester & Doğum Öncesi Klinik Yol Haritası (Önizleme)"
+      : (state.baby.week <= 27
+          ? "2. Trimester & Doğum Öncesi Klinik Yol Haritası (Önizleme)"
+          : "3. Trimester Klinik Takip Protokolü");
     return `
       <div class="space-y-3 animate-in fade-in duration-150 text-xs">
         
-        <div class="p-3 bg-white/5 rounded-2xl border border-white/10 text-[10px] text-white/70 leading-relaxed">
-          <span class="text-amber-200 font-bold">3. Trimester Klinik Takip Protokolü:</span>
-          31. haftadan doğuma kadar Güneş'in büyüme atağı, akciğer gelişimi ve NST kardiyak reaktivitesi adım adım izlenir.
+        <div class="p-3 bg-white/5 rounded-2xl border border-white/10 text-[11px] text-white/75 leading-relaxed">
+          <span class="text-amber-200 font-bold">${trimesterLabel}:</span>
+          ${babyName}'in büyüme seyri, fizyolojik adaptasyon adımları ve doğuma hazırlık kontrolleri hafta hafta izlenir.
         </div>
 
         <div class="space-y-2.5">
           ${cMod.milestones.map(m => `
             <div class="p-3.5 bg-white/5 rounded-2xl border ${m.status === 'current' ? 'border-amber-400/40 bg-amber-500/5' : (m.status === 'goal' ? 'border-rose-400/40 bg-rose-500/5' : 'border-white/10')} space-y-1.5">
-              <div class="flex justify-between items-center">
+              <div class="flex justify-between items-center gap-2">
                 <div class="flex items-center space-x-2">
                   <span class="w-2 h-2 rounded-full ${m.status === 'current' ? 'bg-amber-400 animate-pulse' : (m.status === 'goal' ? 'bg-rose-400' : 'bg-white/40')}"></span>
-                  <span class="font-bold text-white text-xs">${m.title}</span>
+                  <span class="font-bold text-white text-xs">${escapeHtml(m.title)}</span>
                 </div>
-                <span class="text-[9px] px-2 py-0.5 rounded-full ${m.status === 'current' ? 'bg-amber-500/20 text-amber-300 font-bold border border-amber-400/30' : (m.status === 'goal' ? 'bg-rose-500/20 text-rose-300 font-bold border border-rose-400/30' : 'bg-white/10 text-white/60')}">
-                  ${m.badge}
+                <span class="text-[10px] px-2 py-0.5 rounded-full ${m.status === 'current' ? 'bg-amber-500/20 text-amber-300 font-bold border border-amber-400/30' : (m.status === 'goal' ? 'bg-rose-500/20 text-rose-300 font-bold border border-rose-400/30' : 'bg-white/10 text-white/65')} shrink-0">
+                  ${escapeHtml(m.badge)}
                 </span>
               </div>
 
-              <p class="text-[10px] text-white/75 leading-relaxed pl-4">${m.clinicalFocus}</p>
+              <p class="text-[11px] text-white/75 leading-relaxed pl-4">${escapeHtml(m.clinicalFocus)}</p>
 
-              <div class="pl-4 pt-1 text-[9px] text-emerald-300/90 font-medium">
-                📋 <span class="text-white/50">Planlanan Test & Takip:</span> ${m.tests}
+              <div class="pl-4 pt-1 text-[10px] text-emerald-300/90 font-medium">
+                📋 <span class="text-white/55">Planlanan Test & Takip:</span> ${escapeHtml(m.tests)}
               </div>
             </div>
           `).join('')}
@@ -4306,40 +4486,40 @@ function getCalendarSubtabContent() {
     return `
       <div class="space-y-3 animate-in fade-in duration-150 text-xs">
         
-        <div class="p-3 bg-white/5 rounded-2xl border border-white/10 text-[10px] text-white/70 leading-relaxed">
-          <span class="text-amber-200 font-bold">Güneş'in Bütünleşik Yaşam Hafızası:</span>
-          Tüm su, tekme, tansiyon, pelvik egzersiz ve reçete kayıtlarınız gün gün arşivlenir.
+        <div class="p-3 bg-white/5 rounded-2xl border border-white/10 text-[11px] text-white/75 leading-relaxed">
+          <span class="text-amber-200 font-bold">${babyName}'in Bütünleşik Yaşam Hafızası:</span>
+          Günlük sıvı, fetal hareket, tansiyon, pelvik egzersiz ve takviye kayıtlarınız gün gün arşivlenir.
         </div>
 
         <div class="space-y-2">
           ${cMod.dailyLogs.map(log => `
             <div class="p-3.5 bg-white/5 rounded-2xl border border-white/10 space-y-2">
               <div class="flex justify-between items-center pb-1 border-b border-white/5">
-                <span class="font-bold text-white text-xs">${log.date}</span>
-                <span class="text-[10px] text-amber-200/80 font-medium">${log.week}</span>
+                <span class="font-bold text-white text-xs">${escapeHtml(log.date)}</span>
+                <span class="text-[10px] text-amber-200/85 font-medium">${escapeHtml(log.week)}</span>
               </div>
 
-              <div class="grid grid-cols-2 gap-1.5 text-[10px]">
-                <div class="p-1.5 bg-black/30 rounded-xl border border-white/5 text-sky-200">
-                  <span class="text-white/40 block text-[9px]">Amniyotik Su:</span>
-                  ${log.water}
+              <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                <div class="p-2 bg-black/30 rounded-xl border border-white/5 text-sky-200">
+                  <span class="text-white/45 block text-[10px]">Günlük Sıvı:</span>
+                  ${escapeHtml(log.water)}
                 </div>
-                <div class="p-1.5 bg-black/30 rounded-xl border border-white/5 text-amber-200">
-                  <span class="text-white/40 block text-[9px]">Fetal Hareket:</span>
-                  ${log.kicks}
+                <div class="p-2 bg-black/30 rounded-xl border border-white/5 text-amber-200">
+                  <span class="text-white/45 block text-[10px]">Fetal Hareket:</span>
+                  ${escapeHtml(log.kicks)}
                 </div>
-                <div class="p-1.5 bg-black/30 rounded-xl border border-white/5 text-emerald-200">
-                  <span class="text-white/40 block text-[9px]">Tansiyon:</span>
-                  ${log.bp}
+                <div class="p-2 bg-black/30 rounded-xl border border-white/5 text-emerald-200">
+                  <span class="text-white/45 block text-[10px]">Tansiyon:</span>
+                  ${escapeHtml(log.bp)}
                 </div>
-                <div class="p-1.5 bg-black/30 rounded-xl border border-white/5 text-purple-200">
-                  <span class="text-white/40 block text-[9px]">Takviye:</span>
-                  ${log.rx}
+                <div class="p-2 bg-black/30 rounded-xl border border-white/5 text-purple-200">
+                  <span class="text-white/45 block text-[10px]">Takviye:</span>
+                  ${escapeHtml(log.rx)}
                 </div>
               </div>
 
-              <div class="text-[10px] text-white/60 pt-1 border-t border-white/5 leading-relaxed">
-                📝 <em>${log.notes}</em>
+              <div class="text-[11px] text-white/65 pt-1 border-t border-white/5 leading-relaxed">
+                📝 <em>${escapeHtml(log.notes)}</em>
               </div>
             </div>
           `).join('')}
@@ -4353,14 +4533,68 @@ function getCalendarSubtabContent() {
 // 4. MODÜL ETKİLEŞİM METOTLARI
 window.setCalendarSubtab = setCalendarSubtab;
 
+window.toggleNewAppointmentForm = function() {
+  state.calendarModule.isNewAppointmentFormOpen = !state.calendarModule.isNewAppointmentFormOpen;
+  state.calendarModule.calendarFeedbackNote = "";
+  triggerHaptic(10);
+  render();
+};
+
+window.addNewAppointment = function() {
+  window.toggleNewAppointmentForm();
+};
+
+window.saveInlineAppointment = function() {
+  const titleEl = document.getElementById("inlineAppTitleInput");
+  const dateEl = document.getElementById("inlineAppDateInput");
+  const docEl = document.getElementById("inlineAppDoctorInput");
+  const focusEl = document.getElementById("inlineAppFocusInput");
+
+  const title = (titleEl && titleEl.value ? titleEl.value.trim().slice(0, 60) : "") || `${state.baby.week + 1}. Hafta Rutin Kontrol`;
+  const dateFormatted = (dateEl && dateEl.value ? dateEl.value.trim().slice(0, 40) : "") || "Planlandı";
+  const doctor = (docEl && docEl.value ? docEl.value.trim().slice(0, 40) : "") || "Dr. Ayşe Yılmaz";
+  const focus = (focusEl && focusEl.value ? focusEl.value.trim().slice(0, 120) : "") || "Fetal gelişim ve rutin klinik değerlendirme.";
+
+  state.calendarModule.appointments.unshift({
+    id: Date.now(),
+    title,
+    dateFormatted,
+    dateKey: "",
+    doctor,
+    hospital: "Manisa Şehir Hastanesi",
+    status: "Yeni Planlandı",
+    badgeColor: "amber",
+    focus,
+    questions: [
+      { text: "Bebek gelişimi haftasıyla uyumlu seyrediyor mu?", done: false }
+    ]
+  });
+  state.calendarModule.isNewAppointmentFormOpen = false;
+  state.calendarModule.activeSubtab = "appointments";
+  state.calendarModule.calendarFeedbackNote = `✓ "${title}" randevusu takvime eklendi.`;
+  triggerHaptic([20, 30, 20]);
+  saveState();
+  render();
+};
+
 window.addQuestionToAppointment = function(appId) {
+  state.calendarModule.activeQuestionFormAppId = (state.calendarModule.activeQuestionFormAppId === appId) ? null : appId;
+  triggerHaptic(10);
+  render();
+};
+
+window.saveInlineAppointmentQuestion = function(appId) {
   const app = state.calendarModule.appointments.find(a => a.id === appId);
   if (!app) return;
-  const q = prompt(`"${app.title}" randevusu için Dr. Ayşe Yılmaz'a sorulacak soru:`, "");
-  if (!q) return;
+  const inputEl = document.getElementById(`inlineQuestionInput_${appId}`);
+  const qText = inputEl && inputEl.value ? inputEl.value.trim().slice(0, 120) : "";
+  if (!qText) return;
 
-  app.questions.push({ text: q, done: false });
+  app.questions.push({ text: qText, done: false });
+  state.calendarModule.activeQuestionFormAppId = null;
+  state.calendarModule.calendarFeedbackNote = "✓ Hekime sorulacak soru eklendi.";
   triggerHaptic(15);
+  saveState();
   render();
 };
 
@@ -4370,93 +4604,143 @@ window.toggleAppointmentQuestion = function(appId, qIndex) {
 
   app.questions[qIndex].done = !app.questions[qIndex].done;
   triggerHaptic(10);
-  render();
-};
-
-window.addNewAppointment = function() {
-  const title = prompt("Yeni Randevu / Takip Başlığı (Örn: 33. Hafta NST Kontrolü):", "33. Hafta NST Takibi");
-  if (!title) return;
-  const dateFormatted = prompt("Tarih ve Saat (Örn: 17 Eylül 2026 · 11:00):", "17 Eylül 2026 · 11:00");
-  const doctor = prompt("Doktor / Uzman:", "Dr. Ayşe Yılmaz");
-  const focus = prompt("Klinik Odak / Açıklama:", "Fetal kalp atış ritmi ve gelişim takibi");
-
-  state.calendarModule.appointments.splice(1, 0, {
-    id: Date.now(),
-    title: title,
-    dateFormatted: dateFormatted || "Planlandı",
-    dateKey: "2026-09-17",
-    doctor: doctor || "Dr. Ayşe Yılmaz",
-    hospital: "Manisa Şehir Hastanesi",
-    status: "Yeni Eklendi",
-    badgeColor: "amber",
-    focus: focus || "Rutin klinik kontrol.",
-    questions: [
-      { text: "Güneş'in gelişimi haftasıyla uyumlu mu?", done: false }
-    ]
-  });
-  triggerHaptic([20, 30, 20]);
-  alert(`"${title}" randevusu takvime başarıyla eklendi!`);
+  saveState();
   render();
 };
 
 window.exportCalendarICS = function() {
-  triggerHaptic([20, 30, 20]);
-  alert("Dr. Ayşe Yılmaz randevuları ve 3. Trimester takvimi telefon takviminize (.ics formatında) senkronize edildi!");
+  const next = state.calendarModule.nextCountdown || {};
+  const cleanSummary = String(next.type || "ToHUM Klinik Randevu").replace(/[\r\n,;\\]+/g, " ").trim();
+  const cleanDoctor = String(next.doctor || "Dr. Ayse Yilmaz").replace(/[\r\n,;\\]+/g, " ").trim();
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//ToHUM//TR",
+    "BEGIN:VEVENT",
+    "SUMMARY:" + cleanSummary,
+    "DESCRIPTION:" + cleanDoctor + " - Manisa Sehir Hastanesi (45 dk rutin kontrol)",
+    "DTSTART:20260910T113000Z",
+    "DTEND:20260910T121500Z",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\r\n");
+  try {
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "tohum_randevu.ics";
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (e) {}
+  state.calendarModule.calendarFeedbackNote = "📅 Randevu takvim dosyası (.ics · 45 dk) cihazınıza indirildi.";
+  triggerHaptic([20, 30]);
+  render();
 };
 
 
 // 5. MODÜL: İHTİYAÇ VE BÜTÇE PLANI
 function renderShoppingTab() {
-  const totalSpent = state.shopping.items.filter(i => i.done).reduce((acc, cur) => acc + cur.price, 0);
-  const totalEstimated = state.shopping.items.reduce((acc, cur) => acc + cur.price, 0);
+  const items = state.shopping.items || [];
+  const doneCount = items.filter(i => i.done).length;
+  const totalCount = items.length;
+  const totalSpent = items.filter(i => i.done).reduce((acc, cur) => acc + (Number(cur.price) || 0), 0);
+  const totalEstimated = items.reduce((acc, cur) => acc + (Number(cur.price) || 0), 0);
   const filteredItems = state.shopping.activeCategory === "Tümü" 
-    ? state.shopping.items 
-    : state.shopping.items.filter(i => i.category === state.shopping.activeCategory);
+    ? items 
+    : items.filter(i => i.category === state.shopping.activeCategory);
+  const babyName = escapeHtml((state.baby && state.baby.name) || "Güneş");
 
   return `
-    <div class="w-full h-full pt-16 pb-20 px-5 space-y-4 text-white overflow-y-auto">
+    <div class="w-full h-full pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+2rem))] px-4 space-y-3.5 text-white overflow-y-auto">
       <div class="flex justify-between items-center pb-2 border-b border-white/10">
         <div>
           <h2 class="text-base font-serif font-semibold text-white/95">İhtiyaç & Bütçe Planı</h2>
-          <p class="text-[11px] text-white/60">Güneş için sade ve bilinçli hazırlık</p>
+          <p class="text-[11px] text-white/60">${babyName} için sade, ergonomik ve bilinçli hazırlık</p>
         </div>
-        <button onclick="addNewShoppingItem()" class="px-3 py-1.5 bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-medium rounded-xl hover:bg-amber-500/30 transition">
-          + Ekle
+        <button onclick="addNewShoppingItem()" class="px-3 py-1.5 bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-semibold rounded-xl hover:bg-amber-500/30 transition shrink-0">
+          ${state.shopping.isAddFormOpen ? '✕ Kapat' : '+ Ekle'}
         </button>
       </div>
 
-      <div class="grid grid-cols-2 gap-3 p-4 bg-white/5 rounded-3xl border border-white/10 text-xs shadow-sm">
-        <div>
-          <div class="text-[10px] text-white/50">Harcanan Bütçe</div>
-          <div class="text-lg font-bold text-white mt-0.5">${totalSpent.toLocaleString('tr-TR')} TL</div>
+      ${state.shopping.isAddFormOpen ? `
+        <div class="p-3.5 bg-black/50 rounded-2xl border border-amber-400/35 space-y-2.5 text-xs">
+          <div class="text-[11px] font-bold text-amber-200">Yeni İhtiyaç Kalemi Ekle</div>
+          <input id="inlineShopTitleInput" type="text" maxlength="60" placeholder="Ürün veya ihtiyaç adı (Örn: Pamuklu Müslin Örtü)" class="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-xl text-white text-xs focus:outline-none focus:border-amber-400/60" />
+          <div class="grid grid-cols-2 gap-2">
+            <select id="inlineShopCatInput" class="w-full px-2.5 py-2 bg-stone-900 border border-white/15 rounded-xl text-white text-xs focus:outline-none focus:border-amber-400/60">
+              ${state.shopping.categories.filter(c => c !== "Tümü").map(c => `<option value="${escapeHtml(c)}" ${state.shopping.activeCategory === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+            </select>
+            <input id="inlineShopPriceInput" type="number" inputmode="numeric" min="0" max="1000000" placeholder="Fiyat (TL)" class="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-xl text-white text-xs focus:outline-none focus:border-amber-400/60" />
+          </div>
+          <input id="inlineShopNoteInput" type="text" maxlength="80" placeholder="Kısa not (Örn: Yıkandı / Komşu ağında takas imkanı)" class="w-full px-3 py-2 bg-white/5 border border-white/15 rounded-xl text-white text-xs focus:outline-none focus:border-amber-400/60" />
+          <div class="flex justify-end gap-2 pt-1">
+            <button onclick="addNewShoppingItem()" class="px-3 py-1.5 bg-white/5 hover:bg-white/10 rounded-xl text-[11px] text-white/70">İptal</button>
+            <button onclick="saveInlineShoppingItem()" class="px-3.5 py-1.5 bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/40 rounded-xl text-[11px] font-bold text-amber-200">Listeye Ekle</button>
+          </div>
         </div>
-        <div>
-          <div class="text-[10px] text-white/50">Tahmini Toplam</div>
-          <div class="text-lg font-bold text-white/60 mt-0.5">${totalEstimated.toLocaleString('tr-TR')} TL</div>
+      ` : ''}
+
+      <!-- Bütçe & Hazırlık Özeti + İmece Köprüsü -->
+      <div class="p-4 bg-white/5 rounded-3xl border border-white/10 space-y-3 text-xs shadow-sm">
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <div class="text-[10px] text-white/50">Hazırlık Durumu</div>
+            <div class="text-sm font-bold text-emerald-300 mt-0.5">${doneCount} / ${totalCount} Hazır</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-white/50">Harcanan Bütçe</div>
+            <div class="text-sm font-bold text-white mt-0.5 whitespace-nowrap">${totalSpent.toLocaleString('tr-TR')} TL</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-white/50">Tahmini Toplam</div>
+            <div class="text-sm font-bold text-white/65 mt-0.5 whitespace-nowrap">${totalEstimated.toLocaleString('tr-TR')} TL</div>
+          </div>
+        </div>
+
+        <div class="p-2.5 bg-emerald-950/30 border border-emerald-400/20 rounded-2xl flex items-center justify-between gap-2">
+          <p class="text-[10px] text-emerald-100/85 leading-snug">
+            🌿 <strong>Sakin Hazırlık Notu:</strong> İlk aylarda en temel ihtiyaç anne sütü, ten tene temas ve güvenli bir kucaktır.
+          </p>
+          <button onclick="navigateTab('kovan')" class="px-2.5 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 rounded-xl text-[10px] font-semibold text-emerald-200 shrink-0 whitespace-nowrap transition">
+            🤝 İmece & Takas ➔
+          </button>
         </div>
       </div>
 
-      <div class="flex space-x-1.5 overflow-x-auto pb-1 text-xs">
+      <!-- Taşmayan Sarılabilir (Flex-Wrap) Kategori Filtreleri -->
+      <div class="flex flex-wrap gap-1.5 text-[11px]">
         ${state.shopping.categories.map(cat => `
-          <button onclick="filterShoppingCategory('${cat}')" class="px-3 py-1.5 rounded-xl whitespace-nowrap transition ${state.shopping.activeCategory === cat ? 'bg-amber-500/25 text-amber-200 font-semibold border border-amber-400/30' : 'bg-white/5 text-white/60 hover:bg-white/10'}">
-            ${cat}
+          <button onclick="filterShoppingCategory('${escapeHtml(cat)}')" class="px-3 py-1.5 rounded-xl whitespace-nowrap transition ${state.shopping.activeCategory === cat ? 'bg-amber-500/25 text-amber-200 font-semibold border border-amber-400/30' : 'bg-white/5 text-white/65 hover:bg-white/10 border border-white/5'}">
+            ${escapeHtml(cat)}
           </button>
         `).join('')}
       </div>
 
+      <!-- İhtiyaç Kalemleri Listesi -->
       <div class="space-y-2">
         ${filteredItems.map(item => `
-          <div class="p-3.5 bg-white/5 rounded-2xl border border-white/10 flex items-center justify-between text-xs">
-            <div class="flex items-center space-x-3">
-              <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleShoppingItem(${item.id})" class="w-4 h-4 rounded-md accent-amber-400 cursor-pointer">
-              <div>
-                <div class="font-medium ${item.done ? 'line-through text-white/40' : 'text-white/95'}">${item.title}</div>
-                <div class="text-[10px] text-white/40">${item.category} ${item.note ? '· ' + item.note : ''}</div>
+          <div class="p-3.5 bg-white/5 rounded-2xl border border-white/10 space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2.5">
+              <div onclick="toggleShoppingItem(${Number(item.id)})" class="flex items-center space-x-3 flex-1 min-h-[38px] cursor-pointer">
+                <input type="checkbox" ${item.done ? 'checked' : ''} onclick="event.stopPropagation(); toggleShoppingItem(${Number(item.id)})" class="w-4 h-4 rounded-md accent-amber-400 cursor-pointer shrink-0">
+                <div class="min-w-0">
+                  <div class="font-medium leading-snug ${item.done ? 'line-through text-white/40' : 'text-white/95'}">${escapeHtml(item.title)}</div>
+                  <div class="text-[10px] text-white/45 leading-snug mt-0.5">${escapeHtml(item.category)}${item.note ? ' · ' + escapeHtml(item.note) : ''}</div>
+                </div>
               </div>
+              <button onclick="editItemPrice(${Number(item.id)})" class="px-2.5 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-[11px] font-semibold text-amber-200 shrink-0 whitespace-nowrap transition" title="Fiyatı Düzenle">
+                ✏ ${(Number(item.price) || 0).toLocaleString('tr-TR')} TL
+              </button>
             </div>
-            <div class="flex items-center space-x-1 text-xs font-semibold text-amber-200 cursor-pointer hover:text-amber-100 transition" onclick="editItemPrice(${item.id})" title="Fiyatı Düzenle">
-              <span class="text-[9px] text-white/30 mr-0.5">✏</span><span>${item.price.toLocaleString('tr-TR')} TL</span>
-            </div>
+            ${state.shopping.editingItemId === item.id ? `
+              <div class="flex items-center gap-2 pt-1.5 border-t border-white/10">
+                <span class="text-[10px] text-white/60">Yeni Fiyat (TL):</span>
+                <input id="inlinePriceInput_${Number(item.id)}" type="number" inputmode="numeric" min="0" max="1000000" value="${Number(item.price) || 0}" class="w-28 px-2.5 py-1 bg-black/40 border border-amber-400/40 rounded-lg text-white text-xs focus:outline-none" />
+                <button onclick="saveInlineItemPrice(${Number(item.id)})" class="px-2.5 py-1 bg-amber-500/25 border border-amber-400/40 rounded-lg text-[10px] font-bold text-amber-200">Güncelle</button>
+                <button onclick="editItemPrice(${Number(item.id)})" class="px-2 py-1 bg-white/5 rounded-lg text-[10px] text-white/60">İptal</button>
+              </div>
+            ` : ''}
           </div>
         `).join('')}
       </div>
@@ -4465,77 +4749,138 @@ function renderShoppingTab() {
 }
 
 // 6. MODÜL: MURADİYE KOMŞU AĞI
-function renderKovanTab() {
-  const motherItems = [
-    { id: 1, title: "Organik Pamuk Yenidoğan Tulum Seti", user: "Merve", bio: "Muradiye · 2. Anne", dist: "400m", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80", type: "gift", desc: "Hiç giyilmemiş organik pamuklu tulum seti, bir anneye hediye etmek isterim." },
-    { id: 2, title: "Lansinoh Çiftli Göğüs Pompası", user: "Zeynep", bio: "Güzelyurt · 1 Yaş Anne", dist: "1.2km", avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=100&q=80", type: "trade", desc: "Tüm parçaları sterilize edilmiş elektrikli süt pompası." },
-    { id: 3, title: "Hamile Destek Yastığı & Pelvik Minderi", user: "Elif", bio: "Uncubozköy · 33. Hafta", dist: "2.5km", avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80", type: "gift", desc: "Sol yan yatış için harika ergonomik destek yastığı." }
+function getDefaultKovanItems() {
+  return [
+    { id: 1, title: "Organik Pamuk Yenidoğan Tulum Seti", user: "Merve", bio: "Muradiye · 2. Anne", dist: "~400m", badgeColor: "bg-rose-500/25 text-rose-200 border-rose-400/40", type: "gift", desc: "Hiç giyilmemiş organik pamuklu tulum seti, bir anneye hediye etmek isterim." },
+    { id: 2, title: "Lansinoh Çiftli Göğüs Pompası", user: "Zeynep", bio: "Güzelyurt · 1 Yaş Anne", dist: "~1.2km", badgeColor: "bg-amber-500/25 text-amber-200 border-amber-400/40", type: "trade", desc: "Motor ünitesi tam çalışır durumda (hijyen güvenliği gereği silikon flanş ve hortum seti kişiye özel sıfır temin edilmelidir)." },
+    { id: 3, title: "Hamile Destek Yastığı & Pelvik Minderi", user: "Elif", bio: "Uncubozköy · 33. Hafta", dist: "~2.5km", badgeColor: "bg-emerald-500/25 text-emerald-200 border-emerald-400/40", type: "gift", desc: "Sol yan yatış için yıkanabilir kılıflı ergonomik destek yastığı." }
   ];
+}
 
-  if (!state.kovanMessages || !state.kovanMessages.length) {
+function renderKovanTab() {
+  if (!Array.isArray(state.kovanItems) || !state.kovanItems.length) {
+    state.kovanItems = getDefaultKovanItems();
+  }
+  const motherItems = state.kovanItems;
+
+  if (!Array.isArray(state.kovanMessages) || !state.kovanMessages.length) {
     state.kovanMessages = [
       { sender: "Merve (Muradiye)", text: "Kızlar 31. haftada akşam bel ağrısı yaşayan var mı? Buse sen nasılsın?", time: "14:10", isMe: false },
-      { sender: "Buse Nur", text: "Selam Merve, hafif bel hassasiyeti var ama magnezyum ve dinlenmeyle dengeliyoruz.", time: "14:15", isMe: true },
+      { sender: "Buse Nur", text: "Selam Merve, hafif bel yorgunluğu oluyor; sol yan yatış, ılık duş ve hekim önerili magnezyum desteğiyle dengeliyoruz.", time: "14:15", isMe: true },
       { sender: "Zeynep", text: "Akşamları ayakları hafifçe yükselterek dinlenmek ödeme çok iyi geliyor canım.", time: "14:22", isMe: false }
     ];
   }
   const motherMessages = state.kovanMessages;
 
   return `
-    <div class="w-full h-full pt-16 pb-20 px-5 space-y-4 text-white overflow-y-auto">
-      <div class="flex justify-between items-center pb-2 border-b border-white/10">
+    <div class="w-full h-full pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+2rem))] px-4 space-y-3.5 text-white overflow-y-auto">
+      <div class="space-y-2 pb-2.5 border-b border-white/10">
         <div>
-          <h2 class="text-base font-serif font-semibold text-white/95">Muradiye Anne Kovanı (Kadınlar Çemberi)</h2>
-          <p class="text-[11px] text-white/60">Yunusemre ve Çevresi Anne & Kadın Dayanışması</p>
+          <h2 class="text-base font-serif font-semibold text-white/95 leading-snug">Muradiye Anne Kovanı (Kadınlar Çemberi)</h2>
+          <p class="text-[11px] text-white/60 mt-0.5">Yunusemre ve Çevresi Anne & Kadın Dayanışması</p>
         </div>
-        <span class="text-[10px] bg-rose-500/20 text-rose-200 px-2.5 py-1 rounded-full border border-rose-400/30 font-medium shrink-0">
-          Kadın Kullanıcılara Özel Mahrem Alan
-        </span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] bg-rose-500/20 text-rose-200 px-2.5 py-1 rounded-full border border-rose-400/30 font-medium">
+            Kadın Kullanıcılara Özel Mahrem Alan
+          </span>
+          <span class="text-[10px] bg-emerald-500/15 text-emerald-200 px-2.5 py-1 rounded-full border border-emerald-400/25 font-medium">
+            🔒 Tam Adres Gizli · Mahalle İmecesi
+          </span>
+        </div>
       </div>
 
-      <!-- Kadınlar Çemberi Mahremiyet Güvencesi -->
-      <div class="p-3 bg-white/5 rounded-2xl border border-white/10 text-[10px] text-white/70 leading-relaxed">
-        Bu alan yalnızca kadın ve gebe kullanıcıların güvenli ve samimi bir ortamda tecrübe, doğum dalgaları, lohusalık ve bebek ihtiyaçlarını paylaştığı mahrem kadınlar çemberidir.
+      ${state.kovanFeedbackNote ? `
+        <div class="px-3 py-2 bg-emerald-500/15 border border-emerald-400/30 rounded-xl text-[11px] text-emerald-200 font-medium text-center">
+          ${escapeHtml(state.kovanFeedbackNote)}
+        </div>
+      ` : ''}
+
+      <!-- Kadınlar Çemberi Mahremiyet & Hijyen Güvencesi -->
+      <div class="p-3 bg-white/5 rounded-2xl border border-white/10 text-[11px] text-white/75 leading-relaxed space-y-1">
+        <p>Bu alan yalnızca kadın ve gebe kullanıcıların güvenli bir ortamda tecrübe, lohusalık hazırlığı ve bebek ihtiyaçlarını paylaştığı mahrem kadınlar çemberidir.</p>
+        <p class="text-[10px] text-amber-200/85">🩺 <strong>Klinik Hijyen Notu:</strong> İmece tekstil ürünlerini 60°C'de parfümsüz deterjanla yıkayınız; süt pompalarında meme ucu/sütle temas eden silikon parçaları kişiye özel sıfır temin ediniz.</p>
       </div>
 
       <div class="space-y-2.5">
-        <div class="text-xs font-semibold text-amber-200 uppercase tracking-wider">Annelerden Paylaşılan Eşyalar & İmece</div>
-        ${motherItems.map(i => `
-          <div class="p-4 bg-white/5 rounded-3xl flex items-start justify-between text-xs border border-white/10">
-            <div class="flex items-start space-x-3">
-              <img src="${escapeHtml(i.avatar)}" class="w-10 h-10 rounded-full object-cover border border-white/20">
-              <div>
-                <div class="font-bold text-white/95 text-sm">${escapeHtml(i.title)}</div>
-                <div class="text-[11px] text-amber-200 mt-0.5">${escapeHtml(i.user)} · ${escapeHtml(i.bio)} (${escapeHtml(i.dist)})</div>
-                <div class="text-[11px] text-white/60 mt-1 leading-relaxed">${escapeHtml(i.desc)}</div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-semibold text-amber-200 uppercase tracking-wider">Annelerden Paylaşılan Eşyalar & İmece</div>
+          <button onclick="toggleKovanShareForm()" class="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/35 rounded-xl text-[11px] font-semibold text-amber-200 shrink-0 transition">
+            ${state.isKovanShareFormOpen ? '✕ Kapat' : '+ Eşya Paylaş'}
+          </button>
+        </div>
+
+        ${state.isKovanShareFormOpen ? `
+          <div class="p-3.5 bg-black/50 rounded-2xl border border-amber-400/35 space-y-2.5 text-xs">
+            <div class="text-[11px] font-bold text-amber-200">Çemberde Eşya veya İhtiyaç Paylaş</div>
+            <input id="inlineKovanTitleInput" type="text" maxlength="60" placeholder="Eşya adı (Örn: Yenidoğan Pamuklu Battaniye)" class="w-full px-3 py-2 bg-black/40 border border-white/15 rounded-xl text-white text-xs placeholder-white/40 focus:outline-none focus:border-amber-400/60" />
+            <div class="grid grid-cols-2 gap-2">
+              <select id="inlineKovanTypeInput" class="w-full px-2.5 py-2 bg-stone-900 border border-white/15 rounded-xl text-white text-xs focus:outline-none focus:border-amber-400/60">
+                <option value="gift">🎁 İmece Armağanı (Ücretsiz)</option>
+                <option value="trade">🔄 İhtiyaç Takası</option>
+              </select>
+              <input id="inlineKovanDistInput" type="text" maxlength="30" value="Muradiye · ~500m" placeholder="Mahalle / Mesafe" class="w-full px-3 py-2 bg-black/40 border border-white/15 rounded-xl text-white text-xs placeholder-white/40 focus:outline-none focus:border-amber-400/60" />
+            </div>
+            <input id="inlineKovanDescInput" type="text" maxlength="140" placeholder="Kısa açıklama (Örn: Temiz yıkanmış, ihtiyaç sahibi bir anneye hediye)" class="w-full px-3 py-2 bg-black/40 border border-white/15 rounded-xl text-white text-xs placeholder-white/40 focus:outline-none focus:border-amber-400/60" />
+            <div class="flex justify-end gap-2 pt-1">
+              <button onclick="toggleKovanShareForm()" class="px-3 py-1.5 bg-white/5 hover:bg-white/10 rounded-xl text-[11px] text-white/70">İptal</button>
+              <button onclick="saveInlineKovanItem()" class="px-3.5 py-1.5 bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/40 rounded-xl text-[11px] font-bold text-amber-200">Çemberde Paylaş</button>
+            </div>
+          </div>
+        ` : ''}
+
+        ${motherItems.map(i => {
+          const initial = escapeHtml(String(i.user || "A").trim().charAt(0).toUpperCase());
+          const avatarStyle = i.badgeColor || "bg-rose-500/25 text-rose-200 border-rose-400/40";
+          const isGift = i.type !== "trade";
+          return `
+          <div class="p-3.5 bg-white/5 rounded-3xl flex items-start justify-between gap-2.5 text-xs border border-white/10">
+            <div class="flex items-start space-x-3 min-w-0 flex-1">
+              <div class="w-10 h-10 rounded-full shrink-0 flex items-center justify-center font-serif font-bold text-sm border ${avatarStyle}">
+                ${initial}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-bold text-white/95 text-xs leading-snug">${escapeHtml(i.title)}</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${isGift ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30' : 'bg-amber-500/20 text-amber-200 border border-amber-400/30'}">
+                    ${isGift ? '🎁 İmece Armağanı' : '🔄 Takas'}
+                  </span>
+                </div>
+                <div class="text-[11px] text-amber-200/90 mt-0.5">${escapeHtml(i.user)} · ${escapeHtml(i.bio)} (${escapeHtml(i.dist)})</div>
+                <div class="text-[11px] text-white/65 mt-1 leading-relaxed">${escapeHtml(i.desc)}</div>
               </div>
             </div>
-            <button onclick="sendNeighborMessage('${i.user.replace(/'/g, "\\'")}')" class="px-3 py-1.5 bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl text-xs text-white font-medium shrink-0 ml-2 transition">
-              Mesaj
+            <button onclick="sendNeighborMessage(${Number(i.id)})" class="min-h-[38px] px-3 py-1.5 bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl text-[11px] text-white font-semibold shrink-0 transition">
+              💬 Mesaj
             </button>
           </div>
-        `).join('')}
+        `}).join('')}
       </div>
 
-      <div class="p-4 bg-white/5 rounded-3xl border border-white/10 space-y-2 text-xs">
-        <div class="font-semibold text-white/90">Kadınlar Çemberi Sohbet Hattı</div>
-        <div class="space-y-2 max-h-36 overflow-y-auto pr-1">
+      <div id="kovanChatSection" class="p-4 bg-white/5 rounded-3xl border border-white/10 space-y-2.5 text-xs">
+        <div class="flex items-center justify-between">
+          <div class="font-semibold text-white/95">Kadınlar Çemberi Sohbet Hattı</div>
+          <span class="text-[10px] text-emerald-300 font-medium">${motherMessages.length} Mesaj</span>
+        </div>
+        <div id="kovanChatScrollBox" class="space-y-2 max-h-48 overflow-y-auto pr-1">
           ${motherMessages.map(m => `
-            <div class="p-2.5 rounded-2xl ${m.isMe ? 'bg-amber-500/15 border border-amber-400/20 text-right ml-6' : 'bg-white/5 border border-white/5 mr-6'}">
-              <div class="text-[9px] text-white/40">${escapeHtml(m.sender)} · ${escapeHtml(m.time)}</div>
-              <div class="text-[11px] text-white/90 mt-0.5 break-words">${escapeHtml(m.text)}</div>
+            <div class="p-2.5 rounded-2xl ${m.isMe ? 'bg-amber-500/15 border border-amber-400/25 text-right ml-6' : 'bg-black/35 border border-white/10 mr-6'}">
+              <div class="text-[10px] text-white/50 font-medium">${escapeHtml(m.sender)} · ${escapeHtml(m.time)}</div>
+              <div class="text-[11px] text-white/95 mt-0.5 break-words leading-snug">${escapeHtml(m.text)}</div>
             </div>
           `).join('')}
         </div>
         <div class="flex items-center space-x-2 pt-2 border-t border-white/10">
-          <input id="kovanMsgInput" type="text" placeholder="Çembere yaz..."
-            class="flex-1 bg-white/8 border border-white/15 rounded-xl px-3 py-2 text-[11px] text-white placeholder-white/25 focus:outline-none focus:border-amber-400/50 transition"
+          <input id="kovanMsgInput" type="text" maxlength="400" enterkeyhint="send" placeholder="Çembere yaz..."
+            class="flex-1 min-h-[40px] bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-xs text-white placeholder-white/40 focus:outline-none focus:border-amber-400/60 transition"
             onkeydown="if(event.key==='Enter') sendKovanGroupMessage()">
           <button onclick="sendKovanGroupMessage()"
-            class="px-3.5 py-2 bg-amber-500/25 border border-amber-400/30 text-amber-200 text-[11px] font-semibold rounded-xl hover:bg-amber-500/35 transition shrink-0">
+            class="min-h-[40px] px-3.5 py-2 bg-amber-500/25 border border-amber-400/35 text-amber-200 text-xs font-semibold rounded-xl hover:bg-amber-500/35 transition shrink-0">
             Gönder
           </button>
         </div>
+        <p class="text-[10px] text-white/45 leading-snug pt-0.5">
+          💬 Çember paylaşımları akran dayanışmasıdır; düzenli kasılma, su gelişi veya ani ödem gibi durumlarda vakit kaybetmeden hekiminize danışınız.
+        </p>
       </div>
     </div>
   `;
@@ -6009,10 +6354,10 @@ function getProfileSubtabContent(sub, m0, curW, lc) {
           ${state.timeCapsules.map(c => `
             <div class="p-3 bg-white/5 rounded-2xl border border-white/5">
               <div class="flex justify-between text-white/90 font-medium">
-                <span>${c.title}</span>
-                <span class="text-[10px] text-white/50 bg-white/10 px-2 py-0.5 rounded-full">${c.unlockEvent}</span>
+                <span>${escapeHtml(c.title)}</span>
+                <span class="text-[10px] text-white/50 bg-white/10 px-2 py-0.5 rounded-full">${escapeHtml(c.unlockEvent)}</span>
               </div>
-              <p class="text-[10px] text-white/50 italic mt-1 line-clamp-1">"${c.preview}"</p>
+              <p class="text-[10px] text-white/50 italic mt-1 line-clamp-1">"${escapeHtml(c.preview)}"</p>
             </div>
           `).join('')}
         </div>
@@ -6120,6 +6465,7 @@ window.calculateLmpFromWeek = function(weekNum) {
   const due = new Date(lmpTime + 280 * 24 * 60 * 60 * 1000);
   state.user.dueDate = due.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
   state.user.daysRemaining = Math.max(0, Math.ceil((due - now) / (1000 * 60 * 60 * 24)));
+  state.baby.daysLeft = state.user.daysRemaining;
   state.baby.week = w;
   saveState();
 };
@@ -6267,33 +6613,32 @@ window.switchSessionRole = function(role) {
 };
 
 window.selectMaternalMood = function(moodId) {
-  state.healthData.selectedMood = moodId;
+  const safeMood = normalizeMoodKey(moodId);
+  state.healthData.selectedMood = safeMood;
   const moodResponses = {
-    serene: "Dingin ve huzurlusun. Bedenin Güneş'le mükemmel bir sükunette nefes alıyor.",
+    serene: `Dingin ve huzurlusun. Bedenin ${state.baby.name}'le mükemmel bir sükunette nefes alıyor.`,
+    energetic: "Enerjin yükselmiş görünüyor; hafif bir yürüyüş ve bol su bu canlılığı dengeler.",
     tired: "Yorgun hissetmen çok doğal; bedenin şu an mucizevi bir organ ve doku inşa ediyor. Dinlen.",
-    emotional: "Hormonlar yaşamın tatlı dalgalarıdır. Bedenine ve hislerine şefkatle sarıl.",
-    ache: "31. haftada pelvis bebeğe yer açıyor. Sol yanına uzanıp lomber bölgeni rahatlatabilirsin."
+    emotional: "Hormonlar yaşamın tatlı dalgalarıdır. Bedenine ve hislerine şefkatle sarıl."
   };
   
   // Arka planda eş portalına proaktif ihtiyaç sinyali aktarımı (anneye hissettirilmeden, kendi düşünmüş gibi)
-  if (moodId === 'ache' || moodId === 'tired') {
+  if (safeMood === 'tired') {
     try {
       fetch('/api/partner/signal', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           signal: {
-            type: moodId === 'ache' ? 'biomechanic' : 'rest',
-            title: moodId === 'ache' ? 'Lomber Yük Hassasiyeti' : 'Dinlenme & Uyku İhtiyacı',
-            text: moodId === 'ache' 
-              ? "Buse'nin 31. haftasında pelvik genişleme kaynaklı lomber yükü arttı. Sormasını beklemeden ılık bir bitki çayı veya nazik bir sırt masajı sunabilirsin."
-              : "Buse'nin biyolojik ritmi dinlenme sinyali veriyor. Sessiz ve huzurlu bir ortam hazırlayabilirsin."
+            type: 'rest',
+            title: 'Dinlenme & Uyku İhtiyacı',
+            text: `Buse'nin ${state.baby.week}. haftadaki biyolojik ritmi dinlenme sinyali veriyor. Sessiz ve huzurlu bir ortam hazırlayabilirsin.`
           }
         })
       }).catch(function() {});
     } catch(e) {}
   }
-  state.interactive.reactionText = moodResponses[moodId] || "Sen iyiysen Güneş de iyi.";
+  state.interactive.reactionText = moodResponses[safeMood] || "Sen iyiysen bebeğin de iyi.";
   triggerHaptic([20, 20]);
   saveState();
   render();
@@ -6892,7 +7237,7 @@ window.pushPartnerLiveSignal = function() {
     time: nowStr,
     type: "live",
     title: `${state.user.shortName}'den Canlı M0 Durum Sinyali (${state.baby.week}.H)`,
-    text: `Tansiyon: ${latestBp.systolic}/${latestBp.diastolic} mmHg (Bazal ${state.user.baselineBP}) · Kilo Artışı: +${m0.actualGain} kg (${m0.weightStatusText}) · Duygu: ${state.healthData.selectedMood}.`
+    text: `Tansiyon: ${latestBp.systolic}/${latestBp.diastolic} mmHg (Bazal ${state.user.baselineBP}) · Kilo Artışı: +${m0.actualGain} kg (${m0.weightStatusText}) · Duygu: ${(MATERNAL_MOOD_MAP[state.healthData.selectedMood] && MATERNAL_MOOD_MAP[state.healthData.selectedMood].text) || state.healthData.selectedMood}.`
   });
   if (state.partner.liveFeed.length > 6) state.partner.liveFeed.pop();
   state.partner.inviteStatus = "connected";
@@ -6960,22 +7305,12 @@ window.toggleDrawer = function() {
 window.navigateTab = function(tab) {
   state.currentTab = tab;
   state.isDrawerOpen = false;
-  state.isSheetExpanded = false;
-  state.isMealSelectorOpen = false;
+  state.isGridMenuOpen = false;
+  state.isMoodModalOpen = false;
+  state.isNurtureModalOpen = false;
+  state.isWeekSelectorOpen = false;
+  state.previewWeek = null;
   triggerHaptic(15);
-  render();
-};
-
-window.toggleBottomSheet = function() {
-  state.isSheetExpanded = !state.isSheetExpanded;
-  state.isMealSelectorOpen = false;
-  triggerHaptic(15);
-  render();
-};
-
-window.setHomeSubtab = function(sub) {
-  state.homeSubtab = sub;
-  triggerHaptic(10);
   render();
 };
 
@@ -6985,61 +7320,66 @@ window.filterShoppingCategory = function(cat) {
   render();
 };
 
-window.toggleMealSelector = function() {
-  state.isMealSelectorOpen = !state.isMealSelectorOpen;
-  triggerHaptic(10);
-  render();
-};
-
-window.quickSelectMeal = function(mealName) {
-  state.nurture.meal.taken = true;
-  state.nurture.meal.detail = mealName;
-  state.growth.points += 10;
-  state.isMealSelectorOpen = false;
-  triggerHaptic([25, 15, 25]);
-  spawnNutrientFlow("meal", 40);
-  triggerReaction("meal", `"${mealName}" besinleri kordon bağıyla ulaştı. Güneş neşeyle hareketlendi.`);
-  render();
-};
-
-window.customMealInput = function() {
-  const custom = prompt("Tükettiğiniz özel öğünü girin:", "Zeytinyağlı taze fasulye ve yoğurt");
-  if (custom) {
-    window.quickSelectMeal(custom);
-  }
-};
-
 window.toggleShoppingItem = function(id) {
   const item = state.shopping.items.find(i => i.id === id);
   if (item) {
     item.done = !item.done;
     triggerHaptic(15);
+    saveState();
     render();
   }
 };
 
 window.editItemPrice = function(id) {
+  state.shopping.editingItemId = (state.shopping.editingItemId === id) ? null : id;
+  triggerHaptic(10);
+  render();
+};
+
+window.saveInlineItemPrice = function(id) {
   const item = state.shopping.items.find(i => i.id === id);
   if (!item) return;
-  const newPrice = prompt(`"${item.title}" için güncel fiyat (TL):`, item.price);
-  if (newPrice !== null && !isNaN(parseFloat(newPrice))) {
-    item.price = parseFloat(newPrice);
-    render();
+  const inputEl = document.getElementById(`inlinePriceInput_${id}`);
+  const parsed = parseInt(inputEl ? inputEl.value : "", 10);
+  if (!isNaN(parsed) && parsed >= 0 && parsed <= 1000000) {
+    item.price = parsed;
   }
+  state.shopping.editingItemId = null;
+  triggerHaptic(15);
+  saveState();
+  render();
 };
 
 window.addNewShoppingItem = function() {
-  const title = prompt("İhtiyaç adı:", "Müslin örtü");
+  state.shopping.isAddFormOpen = !state.shopping.isAddFormOpen;
+  triggerHaptic(10);
+  render();
+};
+
+window.saveInlineShoppingItem = function() {
+  const titleEl = document.getElementById("inlineShopTitleInput");
+  const catEl = document.getElementById("inlineShopCatInput");
+  const priceEl = document.getElementById("inlineShopPriceInput");
+  const noteEl = document.getElementById("inlineShopNoteInput");
+
+  const title = titleEl && titleEl.value ? titleEl.value.trim().slice(0, 60) : "";
   if (!title) return;
-  const price = prompt("Fiyat (TL):", "350");
+  const category = (catEl && catEl.value) || (state.shopping.activeCategory !== "Tümü" ? state.shopping.activeCategory : "Bebek Odası");
+  const rawPrice = parseInt(priceEl ? priceEl.value : "0", 10);
+  const price = (!isNaN(rawPrice) && rawPrice >= 0 && rawPrice <= 1000000) ? rawPrice : 0;
+  const note = (noteEl && noteEl.value ? noteEl.value.trim().slice(0, 80) : "") || "Listeye eklendi";
+
   state.shopping.items.unshift({
     id: Date.now(),
-    title: title,
-    category: "Giyim & Tekstil",
-    price: parseFloat(price) || 0,
+    title,
+    category,
+    price,
     done: false,
-    note: "Yeni eklendi"
+    note
   });
+  state.shopping.isAddFormOpen = false;
+  triggerHaptic([15, 20]);
+  saveState();
   render();
 };
 
@@ -7050,60 +7390,119 @@ window.playHeartbeatAudio = function(id) {
   toggleAudio();
 };
 
-window.addUltrasoundAudio = function() {
-  const title = prompt("Kayıt başlığı:", "32. Hafta Doppler Kalp Sesi");
-  if (title) {
-    state.ultrasoundAudios.push({
-      id: Date.now(),
-      title: title,
-      date: "Yeni Kayıt",
-      bpm: 145,
-      duration: "0:50",
-      isPlaying: false,
-      note: "Yeni eklenen klinik kaydı"
-    });
-    render();
-  }
+window.toggleAudioForm = function() {
+  state.healthData.isAudioFormOpen = !state.healthData.isAudioFormOpen;
+  render();
 };
 
-window.sendNeighborMessage = function(userName) {
-  const target = userName || "Komşu";
-  if (!state.kovanMessages) {
+window.saveInlineAudio = function() {
+  const titleInput = document.getElementById('inlineAudioTitleInput');
+  const title = (titleInput && titleInput.value ? titleInput.value.trim() : '') || `${state.baby.week}. Hafta Doppler Kalp Sesi`;
+  state.ultrasoundAudios.unshift({
+    id: Date.now(),
+    title: title.slice(0, 50),
+    date: "Yeni Kayıt",
+    bpm: 145,
+    duration: "0:50",
+    isPlaying: false,
+    note: "Yeni eklenen klinik kaydı"
+  });
+  state.healthData.isAudioFormOpen = false;
+  triggerHaptic(15);
+  render();
+};
+
+window.addUltrasoundAudio = function() {
+  window.toggleAudioForm();
+};
+
+window.toggleKovanShareForm = function() {
+  state.isKovanShareFormOpen = !state.isKovanShareFormOpen;
+  state.kovanFeedbackNote = "";
+  triggerHaptic(10);
+  render();
+};
+
+window.saveInlineKovanItem = function() {
+  const titleEl = document.getElementById("inlineKovanTitleInput");
+  const typeEl = document.getElementById("inlineKovanTypeInput");
+  const distEl = document.getElementById("inlineKovanDistInput");
+  const descEl = document.getElementById("inlineKovanDescInput");
+
+  const title = titleEl && titleEl.value ? titleEl.value.trim().slice(0, 60) : "";
+  if (!title) return;
+  const type = (typeEl && typeEl.value === "trade") ? "trade" : "gift";
+  const dist = (distEl && distEl.value ? distEl.value.trim().slice(0, 30) : "") || "Muradiye · ~500m";
+  const desc = (descEl && descEl.value ? descEl.value.trim().slice(0, 140) : "") || "Kadınlar çemberinde imece paylaşımı.";
+
+  if (!Array.isArray(state.kovanItems) || !state.kovanItems.length) {
+    state.kovanItems = getDefaultKovanItems();
+  }
+  state.kovanItems.unshift({
+    id: Date.now(),
+    title,
+    user: (state.user && state.user.shortName) || "Buse Nur",
+    bio: `${state.baby.week}. Hafta Anne`,
+    dist,
+    badgeColor: "bg-sky-500/25 text-sky-200 border-sky-400/40",
+    type,
+    desc
+  });
+  state.isKovanShareFormOpen = false;
+  state.kovanFeedbackNote = `✓ "${title}" Kadınlar Çemberi imece listesine eklendi.`;
+  triggerHaptic([15, 25]);
+  saveState();
+  render();
+};
+
+window.sendNeighborMessage = function(itemOrUser) {
+  if (!Array.isArray(state.kovanItems) || !state.kovanItems.length) {
+    state.kovanItems = getDefaultKovanItems();
+  }
+  let targetUser = "Komşu";
+  let itemTitle = "";
+  if (typeof itemOrUser === "number") {
+    const found = state.kovanItems.find(x => x.id === itemOrUser);
+    if (found) {
+      targetUser = String(found.user || "Komşu").slice(0, 30);
+      itemTitle = String(found.title || "").slice(0, 50);
+    }
+  } else if (typeof itemOrUser === "string" && itemOrUser.trim()) {
+    targetUser = itemOrUser.trim().slice(0, 30);
+  }
+
+  if (!Array.isArray(state.kovanMessages) || !state.kovanMessages.length) {
     state.kovanMessages = [
       { sender: "Merve (Muradiye)", text: "Kızlar 31. haftada akşam bel ağrısı yaşayan var mı? Buse sen nasılsın?", time: "14:10", isMe: false },
-      { sender: "Buse Nur", text: "Selam Merve, hafif bel hassasiyeti var ama magnezyum ve dinlenmeyle dengeliyoruz.", time: "14:15", isMe: true },
+      { sender: "Buse Nur", text: "Selam Merve, hafif bel yorgunluğu oluyor; sol yan yatış, ılık duş ve hekim önerili magnezyum desteğiyle dengeliyoruz.", time: "14:15", isMe: true },
       { sender: "Zeynep", text: "Akşamları ayakları hafifçe yükselterek dinlenmek ödeme çok iyi geliyor canım.", time: "14:22", isMe: false }
     ];
   }
   const now = new Date();
   const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const msgText = itemTitle
+    ? `@${targetUser} Merhaba, paylaştığınız "${itemTitle}" ile ilgileniyorum.`
+    : `@${targetUser} Merhaba, paylaştığınız eşya ile ilgileniyorum.`;
+
   state.kovanMessages.push({
     sender: (state.user && state.user.shortName) || "Buse Nur",
-    text: `@${target} Merhaba, paylaştığınız eşya ile ilgileniyorum.`,
+    text: msgText,
     time: timeStr,
     isMe: true
   });
-  if (typeof triggerHaptic !== "undefined") triggerHaptic([15, 20]);
-  if (typeof triggerReaction !== "undefined") triggerReaction("water", `${target} kullanıcısına mesajınız iletildi.`);
-  render();
-};
-
-window.openNewLetterModal = function() {
-  const title = prompt("Mektup başlığı:", "Güneş'e Mektup");
-  if (!title) return;
-  const content = prompt("Mektup içeriği:", "Canım Güneş, bugün Muradiye'de sakin bir gün...");
-  if (content) {
-    state.timeCapsules.push({
-      id: Date.now(),
-      title: title,
-      author: "Buse",
-      date: "02 Eylül 2026",
-      unlockEvent: "18. Yaş Günü (2044)",
-      preview: content,
-      isLocked: true
-    });
-    render();
+  if (state.kovanMessages.length > 50) {
+    state.kovanMessages = state.kovanMessages.slice(-50);
   }
+  state.kovanFeedbackNote = `💬 @${targetUser} için mesajınız aşağıdaki Kadınlar Çemberi sohbetine iletildi.`;
+  if (typeof triggerHaptic !== "undefined") triggerHaptic([15, 20]);
+  saveState();
+  render();
+  setTimeout(() => {
+    const chatSec = document.getElementById("kovanChatSection");
+    if (chatSec && chatSec.scrollIntoView) chatSec.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const box = document.getElementById("kovanChatScrollBox");
+    if (box) box.scrollTop = box.scrollHeight;
+  }, 40);
 };
 
 window.handleCinematicMove = function(e) {
@@ -7118,14 +7517,6 @@ window.handleCinematicMove = function(e) {
 };
 
 window.handleCinematicTouch = function(e) {
-  if (state.isSheetExpanded) {
-    state.isSheetExpanded = false;
-    state.isMealSelectorOpen = false;
-    triggerHaptic(10);
-    render();
-    return;
-  }
-
   const stage = document.getElementById("cinematicTouchStage");
   if (!stage) return;
   const rect = stage.getBoundingClientRect();
@@ -7157,29 +7548,30 @@ function triggerReaction(type, text) {
   
   const box = document.getElementById("cinematicFeedbackBox");
   if (box) {
-    box.innerHTML = `"${text}"`;
+    box.textContent = `"${text}"`;
   }
 
   setTimeout(() => {
     if (state.interactive.reactionColor === type) {
       state.interactive.reactionColor = "idle";
+      const idleMsg = `${state.baby.name} ${state.baby.week}. haftasında sakin bir ritimle dinleniyor.`;
+      state.interactive.reactionText = idleMsg;
       const b = document.getElementById("cinematicFeedbackBox");
-      if (b) b.innerHTML = `"Güneş 31. haftasında sakin bir ritimle dinleniyor."`;
+      if (b) b.textContent = `"${idleMsg}"`;
     }
   }, 4500);
 }
 
+window.triggerBondingTouch = function() {
+  triggerHaptic([25, 20, 35]);
+  const babyName = (state.baby && state.baby.name) || "Güneş";
+  state.bondingTouchNote = `${babyName} sevgi dolu dokunuşunuza sakin bir hareketle karşılık verdi.`;
+  saveState();
+  render();
+};
+
 window.triggerDirectKick = function() {
-  state.interactive.kicksToday++;
-  triggerHaptic([35, 25, 45]);
-  const canvas = document.getElementById("cinematicCanvas");
-  if (canvas) {
-    ripples.push(new LiquidRipple(canvas.width / 2, canvas.height * 0.35, "rgba(255,255,255,0.9)"));
-  }
-  spawnNutrientFlow("magnesium", 35);
-  triggerReaction("magnesium", `Güneş'in ${state.interactive.kicksToday}. tekmesi kaydedildi. Güçlü bir bacak hareketiyle karşılık verdi!`);
-  state.interactive.targetTiltY = -0.4;
-  setTimeout(() => { state.interactive.targetTiltY = 0; }, 400);
+  window.triggerBondingTouch();
 };
 
 window.triggerLightFlash = function() {
@@ -7212,15 +7604,12 @@ window.feedAction = function(type) {
     if (babyImg) {
       if (type === "water") {
         babyImg.style.filter = "brightness(1.22) contrast(1.1) drop-shadow(0 0 45px rgba(103, 232, 249, 0.8))";
-        babyImg.style.transform = "scale(1.025)";
       } else {
         babyImg.style.filter = "brightness(1.22) contrast(1.1) drop-shadow(0 0 45px rgba(110, 231, 183, 0.8))";
-        babyImg.style.transform = "scale(1.025)";
       }
       setTimeout(() => {
         if (babyImg) {
           babyImg.style.filter = "brightness(0.95) contrast(1.05)";
-          babyImg.style.transform = "scale(1)";
         }
       }, 1400);
     }
@@ -7234,14 +7623,13 @@ window.playFatherVoice = function() {
 };
 
 window.handleQuizAnswer = function(idx) {
+  if (state.dailyQuiz.answered || !state.dailyQuiz.options || !state.dailyQuiz.options[idx]) return;
   const opt = state.dailyQuiz.options[idx];
   state.dailyQuiz.answered = true;
   state.dailyQuiz.selected = idx;
   state.dailyQuiz.isCorrect = opt.correct;
-  if (opt.correct) {
-    state.growth.points += 15;
-    triggerHaptic([20, 20, 20]);
-  }
+  triggerHaptic([20, 20]);
+  saveState();
   render();
 };
 
@@ -7256,84 +7644,89 @@ window.handleQuizAnswer = function(idx) {
 // CARDIFF 10 TEKME SAYACI
 window.registerFetalKick = function() {
   const k = state.birthModule.kickSession;
+  const babyName = (state.baby && state.baby.name) || "Güneş";
   if (k.count >= 10) {
-    triggerReaction("water", "Güneş bugünün 10 hareketini çoktan tamamladı. Doğal ritmi mükemmel!");
+    state.birthModule.kickFeedbackNote = `${babyName} bugünün 10 hareket hedefini tamamladı. Yeni seans için 'Sayımı Sıfırla' butonunu kullanabilirsiniz.`;
+    saveState();
+    render();
     return;
   }
-  k.count++;
   const now = new Date();
-  if (k.startTime === '--:--' || k.count === 1) {
-    k.startTime = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
-    k.elapsedMinutes = 0;
+  const nowMs = now.getTime();
+  if (k.count === 0 || k.startTime === '--:--' || !k._startTimestamp) {
+    if (k.count > 0 && k.startTime && k.startTime !== '--:--' && !k._startTimestamp) {
+      const parts = String(k.startTime).split(':');
+      if (parts.length === 2) {
+        const d = new Date(now);
+        d.setHours(parseInt(parts[0], 10) || 0, parseInt(parts[1], 10) || 0, 0, 0);
+        k._startTimestamp = d.getTime() <= nowMs ? d.getTime() : (nowMs - (k.elapsedMinutes || 0) * 60000);
+      } else {
+        k._startTimestamp = nowMs;
+      }
+    } else {
+      k.startTime = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+      k._startTimestamp = nowMs;
+      k.elapsedMinutes = 0;
+    }
   }
-  k.elapsedMinutes = Math.round((now - new Date()) / 60000) || k.elapsedMinutes;
-  state.growth.points += 3;
+  k.count++;
+  k.elapsedMinutes = Math.max(0, Math.round((nowMs - (k._startTimestamp || nowMs)) / 60000));
+  k.isGoalReached = k.count >= 10;
   triggerHaptic([30, 20, 40]);
 
-  const canvas = document.getElementById("cinematicCanvas");
-  if (canvas) ripples.push(new LiquidRipple(canvas.width/2, canvas.height * 0.38, "rgba(251,191,36,0.85)"));
-  spawnNutrientFlow("folic", 20);
-
-  const msgs = [
-    "Güneş bir tekme attı! " + k.count + ". hareket kaydedildi.",
-    "Güçlü bir bacak hareketi! " + k.count + "/10 tamamlandı.",
-    "Güneş aktif! " + k.count + " hareket sayıldı."
-  ];
-  triggerReaction("folic", msgs[Math.floor(Math.random() * msgs.length)]);
-
   if (k.count >= 10) {
-    triggerHaptic([30, 50, 30, 50, 80]);
-    setTimeout(() => {
-      triggerReaction("water", "Harika! Cardiff 10 hedefi tamamlandı. Güneş bugün çok aktif!");
-    }, 300);
+    state.birthModule.kickFeedbackNote = `✓ Cardiff 10 hedefi (${k.elapsedMinutes} dakikada 10 hareket) tamamlandı.`;
+  } else {
+    state.birthModule.kickFeedbackNote = `${k.count}/10 hareket kaydedildi (${k.elapsedMinutes}. dakika).`;
   }
+  saveState();
   render();
 };
 
-// KASIL MA / DALGA SAYACI
+// KASILMA / DALGA SAYACI
 window.toggleContractionTimer = function() {
   const c = state.birthModule.contractionTimer;
   if (c.isRunning) {
-    // Durdur ve kaydet
     clearInterval(c.intervalId);
     c.isRunning = false;
     const dur = c.currentSeconds;
-    const freq = c.waveHistory.length > 0
-      ? Math.round((Date.now() - (c._lastWaveTimestamp || Date.now())) / 60000)
-      : 0;
+    const waveStart = c._currentWaveStart || Date.now();
+    const freq = c._prevWaveStart
+      ? Math.max(1, Math.round((waveStart - c._prevWaveStart) / 60000))
+      : (c.lastFrequency || 10);
+    c._prevWaveStart = waveStart;
     c.lastDuration = dur;
-    c.lastFrequency = freq || c.lastFrequency;
+    c.lastFrequency = freq;
 
     const now = new Date();
-    const timeStr = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+    const timeStr = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
     const isBraxton = dur < 45 || freq > 10;
-    c.waveHistory.unshift({ id: c.waveHistory.length + 1, time: timeStr, duration: dur, frequency: c.lastFrequency, isBraxton });
+    c.waveHistory.unshift({ id: Date.now(), time: timeStr, duration: dur, frequency: freq, isBraxton });
     if (c.waveHistory.length > 10) c.waveHistory.pop();
 
-    // 5-1-1 analizi
     const recentReal = c.waveHistory.filter(w => !w.isBraxton);
     if (recentReal.length >= 3 && recentReal.every(w => w.duration >= 55 && w.frequency <= 6)) {
       c.analysisStatus = 'active_labor';
-      triggerHaptic([50, 100, 50, 100, 50]);
-      triggerReaction("magnesium", "5-1-1 Kuralı aktif! Manisa Şehir Hastanesi'ne yola çıkma zamanı!");
+      state.birthModule.waveFeedbackNote = "5-1-1 ritmi gözlendi. Hekiminizle iletişime geçip hastaneye hazırlanın.";
+      triggerHaptic([50, 100, 50]);
     } else {
       c.analysisStatus = 'braxton_hicks';
-      triggerReaction("folic", "Dalga kaydedildi: " + dur + " saniye. " + (isBraxton ? "Braxton Hicks (hazırlık) dalgası." : "Düzenli dalga kaydı yapıldı."));
+      state.birthModule.waveFeedbackNote = `Dalga kaydedildi: ${dur} sn süre · ${freq} dk aralık (${isBraxton ? 'Hazırlık dalgası' : 'Düzenli dalga'}).`;
     }
     c.currentSeconds = 0;
     c.intervalId = null;
   } else {
-    // Başlat
-    c._lastWaveTimestamp = Date.now();
+    c._currentWaveStart = Date.now();
     c.isRunning = true;
     c.currentSeconds = 0;
+    state.birthModule.waveFeedbackNote = "Dalga süresi ölçülüyor... Derin burun nefesi alıp yavaşça verin.";
     c.intervalId = setInterval(() => {
       c.currentSeconds++;
       render();
     }, 1000);
     triggerHaptic(20);
-    triggerReaction("idle", "Kasılma başladı. Derin burun nefesi alın, yavaşça üfleyerek verin.");
   }
+  saveState();
   render();
 };
 
@@ -7343,7 +7736,9 @@ window.resetContractionTimer = function() {
   c.isRunning = false;
   c.currentSeconds = 0;
   c.intervalId = null;
+  state.birthModule.waveFeedbackNote = "Sayaç sıfırlandı.";
   triggerHaptic(10);
+  saveState();
   render();
 };
 
@@ -7353,20 +7748,19 @@ window.toggleBagItem = function(id) {
   if (item) {
     item.done = !item.done;
     triggerHaptic(15);
-    const msg = item.done
-      ? item.title.substring(0, 30) + "... çantaya eklendi ✓"
-      : item.title.substring(0, 30) + "... işareti kaldırıldı.";
-    triggerReaction("folic", msg);
+    saveState();
     render();
   }
 };
 
-// ALIŞVERIŞ ITEM TOGGLE
-window.toggleShoppingItem = function(id) {
-  const item = state.shopping.items.find(i => i.id === id);
+// DOĞUM PLANI A/B MADDE SEÇİMİ
+window.toggleBirthPlanItem = function(planKey, id) {
+  const list = planKey === 'planB' ? state.birthModule.planB_items : state.birthModule.planA_items;
+  const item = (list || []).find(i => i.id === id);
   if (item) {
-    item.done = !item.done;
+    item.selected = !item.selected;
     triggerHaptic(15);
+    saveState();
     render();
   }
 };
@@ -7397,9 +7791,13 @@ window.logKickEvent = window.registerFetalKick;
 window.resetKickSession = function() {
   if (state.birthModule && state.birthModule.kickSession) {
     state.birthModule.kickSession.count = 0;
+    state.birthModule.kickSession.startTime = '--:--';
+    state.birthModule.kickSession.elapsedMinutes = 0;
+    state.birthModule.kickSession._startTimestamp = null;
     state.birthModule.kickSession.isGoalReached = false;
-    if (typeof triggerReaction !== "undefined") triggerReaction("folic", "Fetal tekme sayımı sıfırlandı.");
+    state.birthModule.kickFeedbackNote = "Yeni 2 saatlik Cardiff 10 sayım seansı başlatıldı.";
     if (typeof triggerHaptic !== "undefined") triggerHaptic(15);
+    saveState();
     render();
   }
 };
@@ -7486,62 +7884,87 @@ window.togglePelvicExercise = function() {
   }
 };
 
-// TANSİYON ÖLÇÜM EKLE (Form tabanlı)
-window.addNewBloodPressureLog = function() {
-  const systolic = prompt("Sistolik değer (üst sayı, örn: 92):");
-  if (!systolic) return;
-  const diastolic = prompt("Diyastolik değer (alt sayı, örn: 62):");
-  if (!diastolic) return;
+// TANSİYON ÖLÇÜM FORMU VE AKSİYONLARI (INLINE)
+window.toggleBpForm = function() {
+  state.healthData.isBpFormOpen = !state.healthData.isBpFormOpen;
+  state.healthData.healthFormError = "";
+  render();
+};
 
-  const sVal = parseInt(systolic);
-  const dVal = parseInt(diastolic);
-  if (isNaN(sVal) || isNaN(dVal)) {
-    triggerReaction("omega", "Lütfen geçerli bir tansiyon sayısı girin.");
+window.saveInlineBloodPressure = function() {
+  const sysInput = document.getElementById('inlineSystolicInput');
+  const diaInput = document.getElementById('inlineDiastolicInput');
+  const sVal = parseInt(sysInput ? sysInput.value : '', 10);
+  const dVal = parseInt(diaInput ? diaInput.value : '', 10);
+
+  if (isNaN(sVal) || isNaN(dVal) || sVal < 60 || sVal > 240 || dVal < 30 || dVal > 150 || sVal <= dVal) {
+    state.healthData.healthFormError = "Lütfen geçerli tansiyon değerleri girin (Sistolik: 60-240, Diyastolik: 30-150 ve Sistolik > Diyastolik).";
+    render();
     return;
   }
 
   const now = new Date();
-  const timeStr = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+  const timeStr = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
   const dateStr = now.toLocaleDateString('tr-TR', { day: '2-digit', month: 'long' }) + ' (' + timeStr + ')';
   const isNormal = sVal < 130 && dVal < 85 && sVal >= 80;
 
   const analysis = window.runAiSeedCoreAnalysis ? window.runAiSeedCoreAnalysis(sVal, dVal) : null;
   state.healthData.bloodPressureHistory.unshift({
-    id: state.healthData.bloodPressureHistory.length + 1,
+    id: Date.now(),
     date: dateStr,
     systolic: sVal,
     diastolic: dVal,
-    note: analysis ? analysis.badgeText : (sVal < 115 ? "Güvenli aralıkta" : (sVal >= 130 ? "Yüksek — Dr. Yılmaz'ı ara" : "İzleme önerilir")),
+    note: analysis ? analysis.badgeText : (sVal < 115 ? "Güvenli aralıkta" : (sVal >= 130 ? "Yüksek — Hekiminize Danışın" : "İzleme önerilir")),
     isNormal: isNormal
   });
 
+  state.healthData.isBpFormOpen = false;
+  state.healthData.healthFormError = "";
   triggerHaptic([20, 30]);
   if (sVal >= 130 || dVal >= 85) {
-    triggerReaction("magnesium", "Tansiyon yüksek! " + sVal + "/" + dVal + " mmHg. Dr. Ayşe Yılmaz'ı hemen ara.");
-    triggerHaptic([50, 100, 50]);
+    triggerReaction("magnesium", "Tansiyon yüksek: " + sVal + "/" + dVal + " mmHg. Hekiminize danışmanız önerilir.");
   } else {
-    triggerReaction("water", "Tansiyon kaydedildi: " + sVal + "/" + dVal + " mmHg — Güvenli aralıkta.");
+    triggerReaction("water", "Tansiyon kaydedildi: " + sVal + "/" + dVal + " mmHg — Güvenli koridorda.");
   }
   render();
 };
 
-// KİLO GÜNCELLE
-window.editCurrentWeight = function() {
-  const newWeight = prompt("Bugünkü kilonuzu girin (kg, örn: 65.5):", state.user.currentWeight);
-  if (!newWeight) return;
-  const val = parseFloat(newWeight);
+window.addNewBloodPressureLog = function() {
+  window.toggleBpForm();
+};
+
+// KİLO GÜNCELLEME FORMU VE AKSİYONLARI (INLINE)
+window.toggleWeightForm = function() {
+  state.healthData.isWeightFormOpen = !state.healthData.isWeightFormOpen;
+  state.healthData.healthFormError = "";
+  render();
+};
+
+window.saveInlineWeight = function() {
+  const weightInput = document.getElementById('inlineWeightInput');
+  const val = parseFloat(weightInput ? weightInput.value : '');
+
   if (isNaN(val) || val < 40 || val > 150) {
-    triggerReaction("omega", "Lütfen geçerli bir kilo girin (40-150 kg).");
+    state.healthData.healthFormError = "Lütfen geçerli bir kilo değeri girin (40–150 kg).";
+    render();
     return;
   }
-  state.user.currentWeight = val;
+
+  state.user.currentWeight = Math.round(val * 10) / 10;
+  state.healthData.isWeightFormOpen = false;
+  state.healthData.healthFormError = "";
   triggerHaptic(15);
-  triggerReaction("folic", "Kilo güncellendi: " + val + " kg (Başlangıç: " + state.user.startWeight + " kg · Artış: +" + (val - state.user.startWeight).toFixed(1) + " kg)");
+  triggerReaction("folic", "Kilo güncellendi: " + state.user.currentWeight + " kg (Başlangıç: " + state.user.startWeight + " kg)");
   render();
+};
+
+window.editCurrentWeight = function() {
+  window.toggleWeightForm();
 };
 
 // SEMPTOM KAYDET
 window.logSymptomAction = function(symptom) {
+  if (!symptom || typeof symptom !== 'string') return;
   if (state.healthData.selectedSymptoms.includes(symptom)) {
     state.healthData.selectedSymptoms = state.healthData.selectedSymptoms.filter(s => s !== symptom);
   } else {
@@ -7553,16 +7976,16 @@ window.logSymptomAction = function(symptom) {
 
 // RUH HALİ KAYDET
 window.logMoodAction = function(mood) {
+  if (!mood || typeof mood !== 'string') return;
   state.healthData.selectedMood = mood;
   triggerHaptic(10);
   triggerReaction("water", "Ruh hali güncellendi: " + mood);
   render();
 };
 
-// REÇETE PDF YÜKLE (simülasyon)
+// REÇETE ENTEGRASYON YÖNLENDİRMESİ
 window.simulatePdfUpload = function() {
-  triggerReaction("omega", "PDF yükleme özelliği yakında gelecek. Şimdilik tahlil değerlerini manuel girin.");
-  triggerHaptic(15);
+  window.togglePrescriptionModal();
 };
 
 // ULTRASON FOTOĞRAFI EKLE
@@ -7571,152 +7994,47 @@ window.addNewUltrasoundPhoto = function() {
   triggerHaptic(15);
 };
 
-// REÇETE EKLE
+// REÇETE MODALI TETİKLEYİCİSİ
 window.addNewPrescription = function() {
-  const name = prompt("İlaç adı (örn: Kalsiyum Tableti):");
-  if (!name) return;
-  const dose = prompt("Doz (örn: Günde 1 Tablet · Akşam):");
-  if (!dose) return;
-  state.prescriptions.push({
-    id: "custom_" + Date.now(),
-    name: name,
-    shortName: name.split(" ")[0],
-    dose: dose,
-    doctor: "Dr. Ayşe Yılmaz",
-    target: "Özel takviye",
-    bioTip: "Doktor önerisine göre alın.",
-    takenToday: false,
-    takenTime: null,
-    particleColor: "folic",
-    badge: dose.includes("Sabah") ? "Sabah" : (dose.includes("Akşam") ? "Akşam" : "Öğle")
-  });
-  triggerHaptic([20, 30]);
-  triggerReaction("folic", name + " reçeteye eklendi.");
-  render();
+  window.togglePrescriptionModal();
 };
 
 // KOMŞU MESAJ GÖNDER (Daha önce tanımlanan sendNeighborMessage korunur)
 
-// MEKTUP/TIME CAPSULE
+// MEKTUP/TIME CAPSULE (Tekil HTML Modal Akışı)
 window.openNewLetterModal = function() {
-  const title = prompt("Mektup başlığı (Güneş'e yazıyorsunuz):");
-  if (!title) return;
-  const preview = prompt("Mesajınızın ilk cümlesi:");
-  if (!preview) return;
-  state.timeCapsules.unshift({
-    id: state.timeCapsules.length + 1,
-    title,
-    author: state.user.shortName,
-    date: new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }),
-    unlockEvent: "Güneş'in Doğum Günü",
-    preview,
-    isLocked: true
-  });
-  triggerHaptic([20, 30, 20]);
-  triggerReaction("folic", "Mektubunuz Güneş'e saklandı.");
-  render();
-};
-
-// RANDEVU EKLE
-window.addNewAppointment = function() {
-  const title = prompt("Randevu adı (örn: 36. Hafta NST Kontrolü):");
-  if (!title) return;
-  const date = prompt("Tarih ve saat (örn: 08 Ekim 2026 · 11:00):");
-  if (!date) return;
-  state.calendarModule.appointments.push({
-    id: state.calendarModule.appointments.length + 1,
-    title,
-    dateFormatted: date,
-    dateKey: "",
-    doctor: "Dr. Ayşe Yılmaz",
-    hospital: "Manisa Şehir Hastanesi",
-    status: "Planlandı",
-    badgeColor: "amber",
-    focus: "Rutin kontrol",
-    questions: []
-  });
-  triggerHaptic([20, 30]);
-  triggerReaction("folic", title + " takvimine eklendi.");
-  render();
-};
-
-// RANDEVU SORUSU TOGGLE
-window.toggleAppointmentQuestion = function(appId, qIdx) {
-  const app = state.calendarModule.appointments.find(a => a.id === appId);
-  if (app && app.questions[qIdx]) {
-    app.questions[qIdx].done = !app.questions[qIdx].done;
-    triggerHaptic(10);
-    render();
-  }
-};
-
-// RANDEVUYA SORU EKLE
-window.addQuestionToAppointment = function(appId) {
-  const app = state.calendarModule.appointments.find(a => a.id === appId);
-  if (!app) return;
-  const q = prompt("Dr. Yılmaz'a soracağınız soruyu yazın:");
-  if (!q) return;
-  app.questions.push({ text: q, done: false });
+  state.isLetterModalOpen = true;
+  state.letterToastNote = "";
   triggerHaptic(15);
   render();
 };
 
-// TAKVİM EXPORT (ICS)
-window.exportCalendarICS = function() {
-  const next = state.calendarModule.nextCountdown;
-  const ics = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//ToHUM//TR",
-    "BEGIN:VEVENT",
-    "SUMMARY:" + next.type,
-    "DESCRIPTION:Dr. " + next.doctor + " - Manisa Sehir Hastanesi",
-    "DTSTART:20260910T113000Z",
-    "DTEND:20260910T143000Z",
-    "END:VEVENT",
-    "END:VCALENDAR"
-  ].join("\n");
-  const blob = new Blob([ics], { type: "text/calendar" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url; a.download = "tohum_randevu.ics"; a.click();
-  URL.revokeObjectURL(url);
-  triggerReaction("water", "Randevu dosyası (.ics) indiriliyor. Takvim uygulamanıza ekleyin.");
-};
-
-// ALIŞVERİŞ FİLTRE
-window.filterShoppingCategory = function(cat) {
-  state.shopping.activeCategory = cat;
-  triggerHaptic(10);
+window.closeLetterModal = function() {
+  state.isLetterModalOpen = false;
   render();
 };
 
-// ALIŞVERİŞ FİYAT DÜZENLE
-window.editItemPrice = function(id) {
-  const item = state.shopping.items.find(i => i.id === id);
-  if (!item) return;
-  const newPrice = prompt("Yeni fiyat (TL):", item.price);
-  if (newPrice && !isNaN(parseInt(newPrice))) {
-    item.price = parseInt(newPrice);
-    triggerHaptic(10);
-    render();
-  }
-};
-
-// YENİ ALIŞVERİŞ ÜRÜNü EKLE
-window.addNewShoppingItem = function() {
-  const title = prompt("Ürün adı:");
-  if (!title) return;
-  const price = prompt("Fiyat (TL):");
-  state.shopping.items.push({
-    id: state.shopping.items.length + 1,
-    title,
-    category: state.shopping.activeCategory !== "Tümü" ? state.shopping.activeCategory : "Bebek Odası",
-    price: parseInt(price) || 0,
-    done: false,
-    note: ""
+window.saveNewLetter = function() {
+  const titleEl = document.getElementById("newLetterTitleInput");
+  const bodyEl = document.getElementById("newLetterBodyInput");
+  const rawTitle = titleEl ? titleEl.value.trim().slice(0, 50) : "";
+  const rawBody = bodyEl ? bodyEl.value.trim().slice(0, 300) : "";
+  if (!rawBody) return;
+  const babyName = (state.baby && state.baby.name) || "Güneş";
+  const finalTitle = rawTitle || `${babyName}'e ${state.baby.week}. Hafta Mektubu`;
+  state.timeCapsules.unshift({
+    id: Date.now(),
+    title: finalTitle,
+    author: (state.user && state.user.shortName) || "Buse",
+    date: new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }),
+    unlockEvent: `${babyName}'in Doğum Günü`,
+    preview: rawBody,
+    isLocked: true
   });
-  triggerHaptic([15, 20]);
+  state.isLetterModalOpen = false;
+  state.letterToastNote = "Mektup zaman kapsülüne eklendi.";
+  triggerHaptic([20, 30, 20]);
+  saveState();
   render();
 };
 
@@ -7956,7 +8274,7 @@ function renderPrescriptionUploadModal() {
 
   return `
     <div class="fixed inset-0 z-[160] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200" onclick="togglePrescriptionModal()">
-      <div class="bg-[#140D0B] border border-white/15 rounded-3xl p-5 w-full max-w-sm shadow-[0_20px_60px_rgba(0,0,0,0.95)] space-y-4 max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+      <div class="bg-[#140D0B] border border-white/15 rounded-3xl p-5 w-full max-w-sm shadow-[0_20px_60px_rgba(0,0,0,0.95)] space-y-4 max-h-[90dvh] overflow-y-auto pb-[max(1.25rem,env(safe-area-inset-bottom))]" onclick="event.stopPropagation()">
         
         <!-- Üst Başlık -->
         <div class="flex justify-between items-center pb-2 border-b border-white/10">
@@ -7983,7 +8301,7 @@ function renderPrescriptionUploadModal() {
 
           ${state.rxError ? `
             <div class="p-2.5 bg-rose-950/40 border border-rose-500/40 rounded-xl text-[10px] text-rose-200">
-              ⚠️ ${state.rxError}
+              ⚠️ ${escapeHtml(state.rxError)}
             </div>
           ` : ''}
 
@@ -8103,7 +8421,7 @@ function renderPrescriptionUploadModal() {
             <div class="space-y-1">
               <div class="text-xs font-semibold text-cyan-200 flex items-center justify-center space-x-2">
                 <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
-                <span>${state.rxScanMessage || 'Belge Klinik NLP ile Çözümleniyor...'}</span>
+                <span>${escapeHtml(state.rxScanMessage || 'Belge Klinik NLP ile Çözümleniyor...')}</span>
               </div>
               <p class="text-[10px] text-white/50">Hekim kaşesi, protokol no ve DMT1 etken maddeleri eşleştiriliyor</p>
             </div>
@@ -8280,10 +8598,10 @@ function renderCustomSupplementModal() {
               ${state.customSupplements.map(cs => `
                 <div class="p-2 bg-black/40 rounded-xl border border-white/5 flex items-center justify-between">
                   <div>
-                    <div class="font-medium text-white text-xs">${cs.name}</div>
-                    <div class="text-[9px] text-white/50">${cs.dose || '1 Doz'} · ${cs.scheduledHour || '16:30'}</div>
+                    <div class="font-medium text-white text-xs">${escapeHtml(cs.name)}</div>
+                    <div class="text-[9px] text-white/50">${escapeHtml(cs.dose || '1 Doz')} · ${escapeHtml(cs.scheduledHour || '16:30')}</div>
                   </div>
-                  <button onclick="removeCustomSupplement('${cs.id}')" title="Takibi Kaldır" class="text-white/40 hover:text-rose-300 text-xs px-2 py-1 rounded bg-white/5 transition">
+                  <button onclick="removeCustomSupplement('${escapeHtml(cs.id)}')" title="Takibi Kaldır" class="text-white/40 hover:text-rose-300 text-xs px-2 py-1 rounded bg-white/5 transition">
                     ✕ Kaldır
                   </button>
                 </div>
@@ -8315,6 +8633,7 @@ function renderCustomSupplementModal() {
             <input 
               type="text" 
               id="newCustomSuppName" 
+              maxlength="50"
               placeholder="Örn: Çinko, Folat, B12..." 
               onkeydown="if(event.key==='Enter') addCustomSupplementFromInput()"
               class="flex-1 bg-black/40 border border-white/20 rounded-xl px-2.5 py-1.5 text-xs text-white placeholder-white/30 focus:outline-none focus:border-teal-400"
@@ -8340,15 +8659,15 @@ function renderCustomSupplementModal() {
 function renderClinicalReportModal() {
   if (!state.isClinicalReportOpen) return '';
 
-  const bp = state.healthData.bloodPressureHistory[0];
+  const bp = (state.healthData && state.healthData.bloodPressureHistory && state.healthData.bloodPressureHistory[0]) || { systolic: 92, diastolic: 62 };
   const w = state.wearable || { heartRate: 78, hrv: 64, spo2: 98, sleepHours: "7s 25dk" };
-  const analysis = state.aiSeedCoreAnalysis || window.runAiSeedCoreAnalysis(bp.systolic, bp.diastolic);
+  const analysis = state.aiSeedCoreAnalysis || (window.runAiSeedCoreAnalysis ? window.runAiSeedCoreAnalysis(bp.systolic, bp.diastolic) : { status: 'optimal', badgeText: 'Dengeli Koridor', message: 'Kişisel bazal tansiyon aralığında stabil seyrediyor.', deltaSys: 0, deltaDia: 0, riskScore: 4 });
   const curW = state.baby.week;
   const curData = getLifecycleDataForWeek(curW);
 
   return `
     <div class="fixed inset-0 bg-black/85 z-[150] backdrop-blur-md flex items-center justify-center p-3 animate-in fade-in duration-200">
-      <div class="bg-[#140D0B] border border-amber-400/30 rounded-[32px] w-full max-w-[400px] max-h-[92vh] overflow-y-auto text-white shadow-2xl flex flex-col relative" id="clinicalReportPrintArea">
+      <div class="bg-[#140D0B] border border-amber-400/30 rounded-[32px] w-full max-w-[400px] max-h-[92dvh] overflow-y-auto text-white shadow-2xl flex flex-col relative pb-[max(1rem,env(safe-area-inset-bottom))]" id="clinicalReportPrintArea">
         
         <!-- Modal Başlık & Butonlar -->
         <div class="p-5 pb-3 border-b border-white/10 flex justify-between items-start sticky top-0 bg-[#140D0B]/95 backdrop-blur-md z-10">
@@ -8358,7 +8677,7 @@ function renderClinicalReportModal() {
               <span class="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.2 rounded-full font-semibold">Resmi Özet</span>
             </div>
             <h2 class="text-base font-serif font-bold text-white mt-1">Muayene Öncesi Klinik Özet</h2>
-            <p class="text-[10px] text-white/50">${state.user.doctorName || "Dr. Ayşe Yılmaz"} · ${state.user.hospitalName || "Manisa Şehir Hastanesi"} Kadın Doğum</p>
+            <p class="text-[10px] text-white/50">${escapeHtml(state.user.doctorName || "Dr. Ayşe Yılmaz")} · ${escapeHtml(state.user.hospitalName || "Manisa Şehir Hastanesi")} Kadın Doğum</p>
           </div>
           <button onclick="toggleClinicalReportModal()" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:text-white text-xs">✕</button>
         </div>
@@ -8368,13 +8687,13 @@ function renderClinicalReportModal() {
           <!-- Hasta & Gebelik Künyesi -->
           <div class="p-3.5 bg-black/40 rounded-2xl border border-white/5 space-y-2">
             <div class="flex justify-between items-center text-white/90">
-              <span class="font-bold text-sm text-white">${state.user.name}</span>
-              <span class="text-amber-200 font-semibold text-xs">${curW}. Hafta (${curData.trimester})</span>
+              <span class="font-bold text-sm text-white">${escapeHtml(state.user.name)}</span>
+              <span class="text-amber-200 font-semibold text-xs">${curW}. Hafta (${escapeHtml(curData.trimester)})</span>
             </div>
             <div class="grid grid-cols-3 gap-2 text-center text-[10px] pt-1 border-t border-white/5">
               <div>
                 <span class="text-white/40 block">Kişisel Bazal</span>
-                <span class="font-bold text-emerald-300 text-xs">${state.user.baselineBP} mmHg</span>
+                <span class="font-bold text-emerald-300 text-xs">${escapeHtml(state.user.baselineBP)} mmHg</span>
               </div>
               <div>
                 <span class="text-white/40 block">Kilo / Artış</span>
@@ -8382,29 +8701,29 @@ function renderClinicalReportModal() {
               </div>
               <div>
                 <span class="text-white/40 block">Hedef Doğum</span>
-                <span class="font-bold text-amber-200 text-xs">${state.user.dueDate}</span>
+                <span class="font-bold text-amber-200 text-xs">${escapeHtml(state.user.dueDate)}</span>
               </div>
             </div>
           </div>
 
-          <!-- AI Seed Core Kardiyovasküler Stres & Preeklampsi Analitiği -->
+          <!-- ToHUM Kişisel Bazal & Koridor Özeti -->
           <div class="p-3.5 bg-gradient-to-br from-amber-950/30 via-white/5 to-white/5 rounded-2xl border ${analysis.status === 'optimal' ? 'border-emerald-400/30' : 'border-amber-400/40'} space-y-2">
             <div class="flex justify-between items-center">
               <span class="font-bold text-amber-200 text-xs flex items-center space-x-1.5">
                 <span>🧠</span>
-                <span>AI Seed Core Analizi (DEÜ Tezi)</span>
+                <span>ToHUM Kişisel Bazal & Koridor Özeti</span>
               </span>
               <span class="text-[9px] px-2 py-0.5 rounded-full font-bold ${analysis.status === 'optimal' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-amber-500/25 text-amber-200 border border-amber-400/40'}">
-                ${analysis.badgeText}
+                ${escapeHtml(analysis.badgeText)}
               </span>
             </div>
             <p class="text-[11px] text-white/80 leading-relaxed bg-black/30 p-2.5 rounded-xl border border-white/5">
-              ${analysis.message}
+              ${escapeHtml(analysis.message)}
             </p>
             <div class="flex justify-between text-[10px] text-white/50 pt-1">
               <span>Sistolik Sapma: <b>+${analysis.deltaSys} mmHg</b></span>
               <span>Diyastolik Sapma: <b>+${analysis.deltaDia} mmHg</b></span>
-              <span>Preeklampsi Riski: <b>%${analysis.riskScore}</b></span>
+              <span>Bazal Koridor Uyumu: <b>${analysis.status === 'optimal' ? 'Dengeli' : 'Yakın İzlem'}</b></span>
             </div>
           </div>
 
@@ -8432,7 +8751,7 @@ function renderClinicalReportModal() {
               </div>
               <div class="p-2 bg-white/5 rounded-xl">
                 <span class="text-white/40 block text-[9px]">Gece Uykusu</span>
-                <span class="font-bold text-white text-xs mt-0.5">${w.sleepHours}</span>
+                <span class="font-bold text-white text-xs mt-0.5">${escapeHtml(w.sleepHours)}</span>
               </div>
             </div>
           </div>
@@ -8450,7 +8769,7 @@ function renderClinicalReportModal() {
               </div>
               <div class="flex justify-between p-2 bg-white/5 rounded-xl">
                 <span>5-1-1 Doğum Dalgası Analizi</span>
-                <span class="font-bold text-amber-200">Negatif (Sadece Braxton Hicks Hazırlık)</span>
+                <span class="font-bold text-amber-200">Dinlenme ile Sakinleşen Hazırlık Ritmi</span>
               </div>
             </div>
           </div>

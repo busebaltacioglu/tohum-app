@@ -6,7 +6,7 @@
       "authProvider": "google",
       "email": "buse.baltacioglu@tohum.app",
       "onboardingCompleted": true,
-      "updatedAt": "2026-11-20T17:03:37.419564",
+      "updatedAt": "2026-12-01T17:04:45.287092",
       "user": {
         "name": "Buse Nur Ürem",
         "shortName": "Buse Nur",
@@ -48,7 +48,7 @@
             "Düşük Tansiyon Hassasiyeti (90/60)"
           ]
         },
-        "testPing": "ping_1795183405",
+        "testPing": "ping_1796133872",
         "activePrescription": {
           "doctorName": "Op. Dr. Ayşe Yılmaz",
           "hospital": "Manisa Şehir Hastanesi",
@@ -125,106 +125,106 @@
         "inviteStatus": "connected",
         "liveFeed": [
           {
-            "id": 1795183552323,
-            "time": "17:05",
+            "id": 1796134020983,
+            "time": "17:07",
             "type": "care_completed",
             "title": "Kovan Haftalık Baba Anketi Katılımı",
             "text": "Oğuz babalar topluluğundaki haftalık anonim mini ankete katılarak deneyimini paylaştı."
           },
           {
-            "id": 1795183550233,
-            "time": "17:05",
+            "id": 1796134018893,
+            "time": "17:06",
             "type": "care_completed",
             "title": "Akıllı Bütçe &amp; Pazarlama Filtresi",
             "text": "Oğuz gereksiz pazarlama tuzaklarını eleyerek aile bütçesini ve bebek sağlığını korudu."
           },
           {
-            "id": 1795183548163,
-            "time": "17:05",
+            "id": 1796134016823,
+            "time": "17:06",
             "type": "care_completed",
             "title": "Usta Baba 30 Sn Mikro Beceri",
             "text": "Oğuz hızlı bebek bakım ve sakinleştirme mikro becerisini başarıyla uyguladı."
           },
           {
-            "id": 1795183546119,
-            "time": "17:05",
+            "id": 1796134014748,
+            "time": "17:06",
             "type": "care_completed",
             "title": "Eş Çevirici &amp; Empatik İletişim",
             "text": "Oğuz eşinin cümlesinin altındaki derin maternal ihtiyacı fark edip savunmaya geçmeden destek oldu."
           },
           {
-            "id": 1795183544066,
-            "time": "17:05",
+            "id": 1796134012674,
+            "time": "17:06",
             "type": "care_completed",
             "title": "Biz Bizeyiz Çift Bağı Seansı",
             "text": "Oğuz ve Buse telefonları ters çevirerek baş başa 10 dakikalık derin çift bağı sohbetine geçti."
           },
           {
-            "id": 1795183542012,
-            "time": "17:05",
+            "id": 1796134010600,
+            "time": "17:06",
             "type": "care_completed",
             "title": "45 Dk Meşru Mola (Zihinsel Bakım)",
             "text": "Oğuz eşinin onayı ve stabil dinlenme verisiyle 45 dakikalık meşru zihinsel bakım molasını başlattı."
           },
           {
-            "id": 1795183539947,
-            "time": "17:05",
+            "id": 1796134008522,
+            "time": "17:06",
             "type": "care_completed",
             "title": "Ev-İş Dinamik Vardiya Senkronizasyonu",
             "text": "Oğuz çalışma modeli ve yol süresine göre ev-iş vardiya matrisini ve nöbet planını güncelledi."
           },
           {
-            "id": 1795183537884,
-            "time": "17:05",
+            "id": 1796134006432,
+            "time": "17:06",
             "type": "care_completed",
             "title": "Baba Pil Yönetimi &amp; Sakinleşme",
             "text": "Oğuz 5 dakikalık nefes ve sakinleşme molası vererek ailesine sağlam kalkan olmak için pilini tazeledi."
           },
           {
-            "id": 1795183535822,
-            "time": "17:05",
+            "id": 1796134004363,
+            "time": "17:06",
             "type": "care_completed",
             "title": "Gece Nöbeti &amp; Akşam Konforu",
             "text": "Oğuz Buse&#x27;nin derin uyku açığını kapatmak için 22:30 sonrası nöbeti ve akşam karar yükünü devraldı."
           },
           {
-            "id": 1795183533760,
-            "time": "17:05",
+            "id": 1796134002279,
+            "time": "17:06",
             "type": "care_completed",
             "title": "Doktor Odası Tıbbi Soru &amp; Not",
             "text": "Oğuz hekim randevusunda sorulacak stratejik soruyu ve notu başarıyla kaydetti."
           },
           {
-            "id": 1795183531722,
-            "time": "17:05",
+            "id": 1796134000193,
+            "time": "17:06",
             "type": "care_completed",
             "title": "Bilimsel Hurafe Kalkanı",
             "text": "Oğuz bilimsel ve kanıta dayalı gerçeklerle aile sınırlarını ve lohusalık huzurunu korudu."
           },
           {
-            "id": 1795183529682,
-            "time": "17:05",
+            "id": 1796133998122,
+            "time": "17:06",
             "type": "care_completed",
             "title": "Lohusa Ziyaretçi Kalkanı",
             "text": "Oğuz lohusalık mahremiyeti ve Buse&#x27;nin kesintisiz dinlenmesi için ziyaretçi kalkanını devreye aldı."
           },
           {
-            "id": 1795183527623,
-            "time": "17:05",
+            "id": 1796133996022,
+            "time": "17:06",
             "type": "care_completed",
             "title": "Bunu Ben Hallediyorum ✓",
             "text": "Magnimore Plus &amp; Ferro Sanol Stok Kontrolü devralındı."
           },
           {
-            "id": 1795183427793,
-            "time": "17:03",
+            "id": 1796133895677,
+            "time": "17:04",
             "type": "care_completed",
             "title": "Hastane Çantası &amp; Lojistik Kontrolü",
             "text": "Oğuz 31. hafta doğum çantası hazırlıklarını ve lojistiğini güncelledi."
           },
           {
-            "id": 1795183425730,
-            "time": "17:03",
+            "id": 1796133893586,
+            "time": "17:04",
             "type": "care_completed",
             "title": "Kardiyovasküler Dinlenme ve Huzur",
             "text": "Oğuz, Buse&#x27;nin 90/60 bazal tansiyon dengesi için sakin ve dingin bir dinlenme ortamı sağladı."

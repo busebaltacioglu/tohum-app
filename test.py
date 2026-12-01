@@ -356,7 +356,7 @@ def test_headless_ui():
         ("Profil M0 Bazal & Koridor", "http://localhost:8080/index.html?tab=profile&sub=baseline", ["Kişisel bazal değerim", "Güvenli Tansiyon"]),
         ("Profil DMT1 Takvim", "http://localhost:8080/index.html?tab=profile&sub=supplements", ["DMT1", "Ferro Sanol", "Magnimore Plus"]),
         ("Profil Veri Egemenliği / KVKK", "http://localhost:8080/index.html?tab=profile&sub=security", ["Sağlık Verisi Egemenliği", "downloadM0DataJson"]),
-        ("Anne Arayüzü (Güneş & Günlük Anne Takibi)", "http://localhost:8080/index.html?tab=home", ["Amniyotik Berraklık", "Hücresel Besin", "Su İçtim", "Öğün Yedim", "Takviye", "Nasıl Hissediyorsun"]),
+        ("Anne Arayüzü (Güneş & Günlük Anne Takibi)", "http://localhost:8080/index.html?tab=home", ["Günlük Sıvı", "Dengeli Beslenme", "Ritim: Huzurlu", "Günün Takviye Rehberi", "Su İçtim", "Öğün Yedim", "Takviye", "Nasıl Hissediyorsun"]),
         ("Bağ Kur (Oyunlaştırılmış Aktiviteler & Mektuplar)", "http://localhost:8080/index.html?tab=bonding", ["Bağ Kur", "Ninni Dinlet", "Karnı Sev", "Zaman Kapsülü", "Gelişim"]),
         ("Anne Kovanı (Kadınlar Çemberi)", "http://localhost:8080/index.html?tab=kovan", ["Muradiye Anne Kovanı", "Kadınlar Çemberi", "Kadın Kullanıcılara Özel Mahrem Alan", "Lansinoh"]),
         ("Baba Arayüzü (Bağımsız Baba Portali & AI Analiz)", "http://localhost:8080/baba.html?tab=analysis", ["ToHUM Baba Portali", "Oğuz Ürem", "ToHUM Anne İhtiyaç Analiz Motoru", "Amniyotik Hidrasyon", "Biomekanik", "Kardiyovasküler Bazal", "DMT1 Mineral Zamanlaması", "Ilık Su Götürdüm"]),
